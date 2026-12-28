@@ -68,7 +68,7 @@ export async function processDocument(user: User, id: string): Promise<boolean> 
   const saved = savedOnly(user);
   if (!before) log(user.id, "reading", `${saved ? "Opening the saved reading of" : "Reading"} "${doc.title}".`, { status: "working", documentId: id });
   try {
-    const raw = saved ? savedReading(user, doc) : await extract(user, doc.mime, readFile(doc.file));
+    const raw = saved ? savedReading(user, doc) : await extract(user, doc.mime, readFile(doc.file), id);
     const fields = validate(raw, today(user.timezone));
     if (!getDoc(user.id, id)) return false; // deleted while being read
     tx(() => {

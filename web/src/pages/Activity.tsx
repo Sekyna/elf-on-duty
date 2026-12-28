@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { AlertCircle, Bell, Brain, Check, CircleCheck, Eye, FileText, FolderCheck, Link2, Mail, Moon, PencilLine, ScanText, Sunrise, Trash2, type LucideIcon } from "lucide-react";
+import { LifeBuoy, AlertCircle, Bell, Brain, Check, CircleCheck, Eye, FileText, FolderCheck, Link2, Mail, Moon, PencilLine, ScanText, Sunrise, Trash2, type LucideIcon } from "lucide-react";
 import { api, clock, dayHeading, lasted, useApi } from "../api.ts";
 import { DocChip, Empty, Loading, toast } from "../ui.tsx";
 
-const ICON: Record<string, LucideIcon> = { wake: Sunrise, check: Eye, document: FileText, reading: ScanText, extracted: ScanText, uncertain: AlertCircle, link: Link2, deadline: Bell, noticed: Eye, reminder: Bell, notify: Mail, box: FolderCheck, done: CircleCheck, corrected: PencilLine, completed: Check, draft: PencilLine, approved: Check, sent: Mail, memory: Brain, deleted: Trash2, recovered: Moon };
+const ICON: Record<string, LucideIcon> = { wake: Sunrise, check: Eye, document: FileText, reading: ScanText, backup: LifeBuoy, extracted: ScanText, uncertain: AlertCircle, link: Link2, deadline: Bell, noticed: Eye, reminder: Bell, notify: Mail, box: FolderCheck, done: CircleCheck, corrected: PencilLine, completed: Check, draft: PencilLine, approved: Check, sent: Mail, memory: Brain, deleted: Trash2, recovered: Moon };
 export function EventRow({ e }: { e: any }) { const I = ICON[e.kind] ?? FileText; return <li className="event" data-status={e.status}><span className="dot"><I size={15} aria-hidden /></span><div><p>{e.message}</p>{e.document_id && !["reading", "document"].includes(e.kind) && <DocChip id={e.document_id} title={e.document_title} />}</div><time dateTime={e.created_at}>{clock(e.created_at)}</time></li>; }
 
 const TRIGGER: Record<string, string> = { schedule: "Scheduled shift", manual: "Check you asked for", upload: "Upload" };

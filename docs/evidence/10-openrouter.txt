@@ -1,0 +1,16 @@
+OpenRouter as the main AI with Gemini as the backup, 28 Dec 2026, on the Sprite
+Real services, the app's own code, a separate test workspace and fictional papers. Original results, shortened.
+
+OpenRouter (Particle 1, free) doing the work
+  laptop-warranty   read in 9.2s, every checked detail right
+  laptop-receipt    read in 10.4s, every checked detail right
+  "What should I know about my laptop?"     7.8s, 2 references
+  "Draft a warranty claim for my laptop."   11.2s, 2 references, draft awaiting approval
+
+OpenRouter made unavailable on purpose
+  coffee-warranty   read in 5.1s by Gemini, the ambiguous date marked uncertain
+  Activity log: "Particle 1 couldn't do this one, so Gemini did it instead."
+
+A PDF page without any text, like a scan
+  Passed to Gemini in 5.6s, with the same line in the activity log
+  (the first version of this check let it through; it was fixed and tested again)

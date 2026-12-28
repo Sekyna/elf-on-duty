@@ -4,7 +4,7 @@ import type { Me } from "../main.tsx";
 import { api, DEADLINE_LABEL, stamp, useApi } from "../api.ts";
 import { Loading, useBusy } from "../ui.tsx";
 
-const CONNECT: Record<string, [string, string]> = { gemini: ["Google Gemini", "Reads your documents and answers questions. Used first when connected"], claude: ["Claude", "Reads your documents and answers questions when Gemini isn't connected"], box: ["Box", "Keeps your originals, and collects files you drop in the inbox"], agentmail: ["AgentMail", "Sends your reminders and the emails you approve"] };
+const CONNECT: Record<string, [string, string]> = { openrouter: ["OpenRouter", "Reads your documents and answers questions with Particle 1, a free model. Used first when connected"], gemini: ["Google Gemini", "The backup, and the one that reads scans"], claude: ["Claude", "Reads your documents and answers questions when neither of those is connected"], box: ["Box", "Keeps your originals, and collects files you drop in the inbox"], agentmail: ["AgentMail", "Sends your reminders and the emails you approve"] };
 const STATE: Record<string, string> = { connected: "Connected", restricted: "Connected, but this Sprite isn't allowed to use it", available: "Not connected", unavailable: "Only available on a Sprite" };
 const zones: string[] = (Intl as any).supportedValuesOf?.("timeZone") ?? [];
 

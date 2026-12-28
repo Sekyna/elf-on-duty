@@ -3,6 +3,7 @@
  * Run it on a Sprite with an AI connector and a throwaway data folder:
  *   ELF_DEMO_LIVE_AI=1 ELF_DATA_DIR=$(mktemp -d) node scripts/record-demo.ts > src/ai/saved-demo.json
  */
+import { config } from "../src/config.ts";
 import { all, get, run } from "../src/db.ts";
 import { createDemo } from "../src/demo.ts";
 import { ingest, processDocument } from "../src/documents.ts";
@@ -14,6 +15,7 @@ import { addDays, today as todayIn } from "../src/dates.ts";
 import { usesGemini } from "../src/ai/think.ts";
 
 const QUESTIONS = ["What should I know about my laptop?", "Can I still return my headphones?", "Draft a warranty claim for my laptop. The screen flickers."];
+config.openrouterModel = ""; // the recording is labelled as Gemini, so nothing else may answer
 if (!(await usesGemini())) throw new Error("Gemini isn't connected here.");
 const user = await createDemo("UTC"), day = todayIn("UTC"), samples = buildSamples(day), by = (k: string) => samples.find((s) => s.key === k)!;
 const bought = by("laptop-receipt").fields.purchase_date!, phones = by("headphones").fields.purchase_date!;

@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { config } from "../config.ts";
-import { connectionTo, connector } from "../connectors/gateway.ts";
+import { connector } from "../connectors/gateway.ts";
 import { all, get, run } from "../db.ts";
 import type { User } from "../types.ts";
 
@@ -12,19 +12,16 @@ export class AiError extends Error {
   constructor(message: string, transient = false, setup = false) { super(message); this.transient = transient; this.setup = setup; }
 }
 
-/** If a safety classifier declines, the Claude API retries on a fallback model by itself. OpenRouter has no equivalent of this setting. */
+/** If a safety classifier declines, the Claude API retries on a fallback model by itself. */
 const direct = { model: config.model, betas: ["server-side-fallback-2026-07-01" as const], fallbacks: "default" as const };
 type Base = { model: string; betas?: typeof direct.betas; fallbacks?: "default" };
 
 /**
- * Where thinking happens. On a Sprite that is a connector, so no key exists here: OpenRouter if one is connected
- * (it accepts the same Messages API), otherwise Claude. Elsewhere the SDK finds local credentials.
+ * Where thinking happens. On a Sprite that is a connector, so no key exists here. Elsewhere the SDK finds local credentials.
  */
 export async function claude(): Promise<{ client: Anthropic; base: Base }> {
   if (!config.onSprite) return { client: new Anthropic({ timeout: 180_000 }), base: direct };
   const via = (baseURL: string) => new Anthropic({ baseURL, apiKey: "sprites", authToken: null, timeout: 180_000 });
-  const router = await connectionTo("openrouter.ai");
-  if (router) return { client: via(router), base: { model: config.openrouterModel } };
   for (const provider of ["claude", "anthropic"]) {
     const c = await connector(provider);
     if (c.state === "connected") return { client: via(c.base!), base: direct };

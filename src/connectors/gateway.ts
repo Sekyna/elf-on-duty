@@ -32,8 +32,8 @@ export async function connector(provider: string, fresh = false): Promise<Connec
 }
 
 /** A usable connection to a host, whether it was set up from the catalog or as a custom API. */
-export async function connectionTo(host: string): Promise<string | null> {
-  const c = ((await list())?.connections ?? []).find((x: any) => x.upstream_host === host || x.provider === host.split(".")[0]);
+export async function connectionTo(host: string, fresh = false): Promise<string | null> {
+  const c = ((await list(fresh))?.connections ?? []).find((x: any) => x.upstream_host === host || x.provider === host.split(".")[0]);
   return c?.gateway_base_url ? String(c.gateway_base_url).replace(/\/$/, "") : null;
 }
 

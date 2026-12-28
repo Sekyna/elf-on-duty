@@ -151,7 +151,7 @@ export async function ask(user: User, question: string, onStep: (label: string) 
     const notes = all<{ text: string }>("SELECT text FROM memories WHERE user_id = ? ORDER BY created_at", user.id).map((m) => m.text);
     run("INSERT INTO chat_messages(user_id, role, text, created_at) VALUES (?, 'user', ?, ?)", user.id, question, now());
     const context = J({ person: user.kind === "demo" ? "a visitor trying the demo" : user.name, today: day, things_they_told_you: notes });
-    const raw = (await workWithTools(SYSTEM, context, [...history, { role: "user", text: question }], tools)) || "I looked, but I got tangled up before I could answer. Could you ask me again?";
+    const raw = (await workWithTools(user, SYSTEM, context, [...history, { role: "user", text: question }], tools)) || "I looked, but I got tangled up before I could answer. Could you ask me again?";
     // Only refs that resolve to this person's real documents survive.
     const refs = new Map<string, Ref>();
     const text = raw.replace(/\s*\[\[\s*(?:doc:)?([0-9a-f]{8})[^\]]*\]\]/g, (_m, s: string) => {

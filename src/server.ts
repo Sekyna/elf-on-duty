@@ -25,6 +25,7 @@ import { AiError } from "./ai/client.ts";
 import { approveAndSend, mustAction } from "./actions.ts";
 import { boxStatus } from "./connectors/box.ts";
 import { elfInbox, mailStatus, sendMail } from "./connectors/agentmail.ts";
+import { openrouter, usesOpenRouter } from "./ai/openrouter.ts";
 import { usesGemini } from "./ai/think.ts";
 import { connector, ConnectorError } from "./connectors/gateway.ts";
 import { readFile, UserError } from "./storage.ts";
@@ -114,7 +115,7 @@ api.use("*", async (c, next) => {
 const uid = (c: Context<Env>) => c.get("user").id;
 
 /* ---------- Home ---------- */
-api.get("/me", async (c) => { const u = c.get("user"); const saved = savedOnly(u); return c.json({ savedQuestions: saved ? SAVED_QUESTIONS : null, freeAi: !saved && !config.geminiPaid && (await usesGemini()), kind: u.kind, name: u.name, timezone: u.timezone, hasDocs: !!get("SELECT 1 FROM documents WHERE user_id=?", u.id) }); });
+api.get("/me", async (c) => { const u = c.get("user"); const saved = savedOnly(u); return c.json({ savedQuestions: saved ? SAVED_QUESTIONS : null, freeAi: !saved && ((!config.geminiPaid && (await usesGemini())) || (config.openrouterModel.endsWith(":free") && (await usesOpenRouter(u)))), kind: u.kind, name: u.name, timezone: u.timezone, hasDocs: !!get("SELECT 1 FROM documents WHERE user_id=?", u.id) }); });
 
 const AWAY_MS = 20 * 60_000;
 api.get("/home", async (c) => {
@@ -315,12 +316,12 @@ api.get("/notifications", (c) => c.json({ notifications: all("SELECT n.*, d.titl
 api.post("/notifications/read", (c) => { run("UPDATE notifications SET read_at=? WHERE user_id=? AND read_at IS NULL", now(), uid(c)); return c.json({ ok: true }); });
 api.get("/settings", async (c) => {
   const u = c.get("user"), p = prefsOf(u.id), owner = u.kind === "owner", fresh = c.req.query("fresh") === "1";
-  const [box, mail, claudeOne, claudeKey, auto, gem] = owner ? await Promise.all([boxStatus(fresh), mailStatus(), connector("claude"), connector("anthropic"), readAutomation(), connector("gemini", fresh)]) : [null, null, null, null, await readAutomation(), null];
+  const [box, mail, claudeOne, claudeKey, auto, gem, router] = owner ? await Promise.all([boxStatus(fresh), mailStatus(), connector("claude"), connector("anthropic"), readAutomation(), connector("gemini", fresh), openrouter(fresh)]) : [null, null, null, null, await readAutomation(), null, null];
   const view = (s: typeof box) => s && { state: s.state, setupUrl: s.setupUrl, reason: s.reason };
   return c.json({
     kind: u.kind, name: u.name, timezone: u.timezone, onSprite: config.onSprite, email: p.email, email_enabled: !!p.email_enabled, attach_documents: !!p.attach_documents, offsets: JSON.parse(p.offsets), muted_types: JSON.parse(p.muted_types),
     schedule: p.schedule, schedule_hour: p.schedule_hour, schedule_paused: !!p.schedule_paused, automation: auto,
-    connectors: owner ? { box: view(box), agentmail: view(mail), gemini: view(gem), claude: view(claudeKey?.state === "connected" ? claudeKey : claudeOne) } : null,
+    connectors: owner ? { box: view(box), agentmail: view(mail), gemini: view(gem), openrouter: { state: !config.onSprite ? "unavailable" : router ? "connected" : "available" }, claude: view(claudeKey?.state === "connected" ? claudeKey : claudeOne) } : null,
     memories: all("SELECT id, text, created_at FROM memories WHERE user_id=? ORDER BY created_at DESC", u.id),
   });
 });

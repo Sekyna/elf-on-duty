@@ -8,8 +8,13 @@ export const config = {
   dataDir: path.resolve(process.env.ELF_DATA_DIR ?? path.join(root, "data")),
   port: Number(process.env.PORT ?? 8080),
   model: process.env.ELF_MODEL ?? "claude-opus-5-6",
-  /** Used when the AI is reached through OpenRouter instead of the Claude connector. */
-  openrouterModel: process.env.ELF_OPENROUTER_MODEL ?? "anthropic/claude-haiku-5.5",
+  /** Which AI the owner's work goes to first when both are connected. The other one is the backup. */
+  aiFirst: process.env.ELF_AI_FIRST === "gemini" ? "gemini" as const : "openrouter" as const,
+  /** Free model on OpenRouter. Set ELF_OPENROUTER_MODEL to nothing to turn it off. */
+  openrouterModel: process.env.ELF_OPENROUTER_MODEL ?? "particle-ai/particle-1:free",
+  openrouterName: process.env.ELF_OPENROUTER_NAME ?? "Particle 1",
+  /** Scales the pauses between retries; tests set it to 0. */
+  retryWait: Number(process.env.ELF_RETRY_WAIT ?? 1),
   /** The larger free models were overloaded or took 40 s when measured (28 Dec 2026); Flash-Lite read the samples correctly in seconds. The next one is used when one is overloaded or out of free allowance. */
   geminiModels: (process.env.ELF_GEMINI_MODELS ?? "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.6-flash").split(","),
   /** Set to 1 once the Gemini key's project has billing. Until then the app warns against real papers. */

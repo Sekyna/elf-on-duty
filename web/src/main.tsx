@@ -58,7 +58,7 @@ function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void })
       </aside>
       <div className="column">
         {me.kind === "demo" && <p className="demo-bar"><strong>Demo workspace.</strong> Sample paperwork from fictional companies, visible only to you and removed after a few days.{saved && " What the AI read and wrote is saved from an earlier real run with Google Gemini. Matching, dates, reminders and scheduled checks run live."}</p>}
-        {me.freeAi && <p className="demo-bar"><strong>Use sample papers only.</strong> Documents and questions here are read by Google Gemini's free tier. Google may use them to improve its products, and people may review them.</p>}
+        {me.freeAi && <p className="demo-bar"><strong>Use sample papers only.</strong> Documents and questions here go to free AI services: Particle 1 through OpenRouter, or Google Gemini. These companies may use them to improve their products, and people may review them.</p>}
         <div className="topbar"><Link to="/" className="brand small"><img src="/elf.svg" alt="" width={30} height={30} /><span>Elf on Duty</span></Link><div className="top-actions"><Link to="/ask" className="ask-link" aria-current={at === "/ask" ? "page" : undefined}><MessageCircle size={18} aria-hidden />Ask your Elf</Link><Bells /></div></div>
         <main id="main" tabIndex={-1} onMouseDownCapture={guard} onClickCapture={guard} onSubmitCapture={guard}>{page}</main>
       </div>

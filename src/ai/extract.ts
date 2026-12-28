@@ -35,9 +35,9 @@ Report only what the document states:
 - Dates are YYYY-MM-DD. If day and month could be swapped and nothing on the document (address, currency, another date) settles it, use your best reading with confidence "low" and give the other reading in note.
 - Use "low" for anything smudged, cut off, handwritten unclearly or ambiguous, "medium" when you had to interpret, "high" when it is plainly printed.`;
 
-export async function extract(user: User, mime: string, bytes: Buffer): Promise<RawExtraction> {
+export async function extract(user: User, mime: string, bytes: Buffer, documentId?: string): Promise<RawExtraction> {
   spendCall(user);
-  return fillIn({ shape: Extraction, system: SYSTEM, paper: { mime, bytes }, text: "Read this document.", effort: "medium", maxTokens: 16_000 });
+  return fillIn({ user, documentId, shape: Extraction, system: SYSTEM, paper: { mime, bytes }, text: "Read this document.", effort: "medium", maxTokens: 16_000 });
 }
 
 export interface CleanField { key: FieldKey; value: string | null; status: "ok" | "uncertain"; confidence: string; evidence: string; note: string | null }
