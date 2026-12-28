@@ -1,0 +1,12 @@
+Next hourly check after a reminder, 28 Dec 2026 23:00 UTC (owner workspace)
+Original output, trimmed to the lines about this test.
+
+At 22:00 UTC (23:00 in Lagos) the Elf sent the 2-day reminder. By 23:00 UTC it was the next day in Lagos, so the planned 1-day reminder was due. It sent that one and did not send the first again.
+
+{"channel":"app","offset_days":3,"status":"sent","attempts":0,"subject":"The return window for your Sonder Quiet One wireless headphones closes in 2 days","sent_at":"2026-12-28T22:00:09.815Z","error":null,"accepted_by_mail_service":0}
+{"channel":"email","offset_days":3,"status":"sent","attempts":1,"subject":"The return window for your Sonder Quiet One wireless headphones closes in 2 days","sent_at":"2026-12-28T22:00:11.369Z","error":null,"accepted_by_mail_service":1}
+{"channel":"app","offset_days":1,"status":"sent","attempts":0,"subject":"The return window for your Sonder Quiet One wireless headphones closes tomorrow","sent_at":"2026-12-28T23:00:01.696Z","error":null,"accepted_by_mail_service":0}
+{"channel":"email","offset_days":1,"status":"sent","attempts":1,"subject":"The return window for your Sonder Quiet One wireless headphones closes tomorrow","sent_at":"2026-12-28T23:00:03.201Z","error":null,"accepted_by_mail_service":1}
+
+2026-12-28T23:00:01.832Z ["sent"] The return window for your Sonder Quiet One wireless headphones closes tomorrow | attachments: SAMPLE headphones-receipt.pdf
+2026-12-28T22:00:09.965Z ["sent"] The return window for your Sonder Quiet One wireless headphones closes in 2 days | attachments: SAMPLE headphones-receipt.pdf

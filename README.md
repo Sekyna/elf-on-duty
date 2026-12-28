@@ -109,12 +109,14 @@ Run on the live Sprite on 28 December 2026 (times in UTC), using fictional sampl
 | Email | AgentMail sent a test email, and it arrived | [5-test-email.txt](docs/evidence/5-test-email.txt) |
 | **The whole job, unattended** | With the app closed, the Sprite slept for 16 minutes and woke on schedule. In 11 seconds it collected a sample receipt from Box, read it with Gemini, found the return window closing in 2 days, and sent one reminder email with the receipt attached. The recipient confirmed it arrived | [6-unattended-reminder.txt](docs/evidence/6-unattended-reminder.txt) |
 | Public demo, signed out | Pages load, a visitor gets the saved laptop answer, and every change, upload and email is refused. The visitor made no AI calls | [7-public-demo.txt](docs/evidence/7-public-demo.txt) |
+| The next check after a reminder | Sent the planned 1-day reminder and didn't repeat the earlier one | [8-next-reminder.txt](docs/evidence/8-next-reminder.txt) |
+| Reading accuracy | Gemini read all 29 checked details correctly across four sample PDFs and one photo-style image | [9-reading-accuracy.txt](docs/evidence/9-reading-accuracy.txt) |
 
 Sleep is measured to within about 5 seconds.
 
 **Automated tests:** 46 pass (`npm test`). They use stand-ins for the AI and the connectors.
 
-**Not tested yet:** photos of documents (PNG and JPG) with the real AI, and sending an approved claim to a company.
+**Not tested yet:** real photos of paper documents, and sending an approved claim to a company.
 
 ## Models and data
 

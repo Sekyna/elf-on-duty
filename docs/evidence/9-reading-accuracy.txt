@@ -1,0 +1,12 @@
+Reading accuracy with real Gemini, 28 Dec 2026, on fictional papers
+Four PDFs and one JPG made to look like a photo (tilted, shaded, slightly blurred).
+"Right" counts the key details checked, such as type, merchant, dates, amount, serial number, return window and contact.
+Original results, trimmed to the scores. The note in brackets was added.
+
+coffee-warranty: 2/2 right, 3.3s   (also marked the ambiguous date 04/05 as uncertain)
+laptop-warranty: 6/6 right, 3.9s
+laptop-receipt: 8/8 right, 4.0s
+photo: 8/8 right, 4.6s
+electricity-3: 5/5 right, 5.2s
+
+Total: 29/29
