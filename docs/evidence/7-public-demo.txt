@@ -1,0 +1,27 @@
+Public demo, 28 Dec 2026, tested from outside the Sprite without signing in to Fly (22:24 UTC)
+Status codes and values are from the original output. Notes in brackets were added.
+
+/ 200
+/api/health 200
+/api/home 401        (private pages need a session)
+/api/settings 401
+saved laptop answer: answered, with references to the visitor's own copies
+upload 403           (uploads are off for visitors)
+cross-site 403
+
+Same visitor steps on the Sprite, 22:23 UTC, just before it was made public:
+receipt ready Fenwright Electronics sales receipt | return_window 2026-02-08
+warranty ready Auralis Book 14 Pro warranty certificate | warranty_expiry 2027-01-09 12d | Both show serial number AB14-7QX2-90518.
+draft awaiting_approval to claims@auralis.example
+approve 403          (demo workspaces can't send email)
+AI calls by this visitor 0
+
+Demo only version, through https://use-elf-on-duty.fly.dev, 28 Dec 2026:
+refused as demo only <- POST /deadlines 403
+refused as demo only <- PUT /settings 403
+refused as demo only <- POST /documents 403
+refused as demo only <- POST /agent/run 403
+refused as demo only <- DELETE /chat 403
+refused as demo only <- POST /settings/test-email 403
+hand over sample 200
+Yes, you can still return your headphones. The calculated return window closes in 2 days on 2026-12-30 

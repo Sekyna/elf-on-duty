@@ -4,6 +4,8 @@
 
 Hand your Elf a receipt, bill, warranty or subscription. It reads the document, remembers it, works out the dates that matter, and wakes up on its own to warn you before one slips past. It lives on a [Fly.io Sprite](https://fly.io/sprites), so it keeps working when your browser is closed.
 
+**Try it:** https://use-elf-on-duty.fly.dev (choose **Try the demo**, no account needed)
+
 ## What it does
 
 - **Reads** PDFs, PNGs and JPGs with Gemini or Claude, and asks you when a detail is unclear.
@@ -78,16 +80,21 @@ The script builds the app, copies it over, starts the `http` service and leaves 
 
 3. Open the link, choose a passphrase, then add your email address in **Settings**.
 
-The URL is private to your Fly organization by default. Making it public lets anyone try the demo, which uses your AI allowance or credit. Demo workspaces are limited to 25 AI calls a day each and 300 a day in total, and are removed after 3 days.
+The URL is private to your Fly organization by default. Making it public lets anyone try the demo. Demo workspaces are separate from yours, can't send email or reach Box, and are removed after 3 days.
+
+**The public demo doesn't call the AI.** Visitors see document readings, answers and a claim draft recorded from a real Gemini run on the sample papers, and the app labels them as saved. Matching, dates, reminders and scheduled checks run live. Visitors can see every feature, but anything that would add, change or send something shows a "Demo only" pop-up, and the server refuses it too. Live AI is off for visitors because Gemini's free tier can't be offered to users in the UK, EEA or Switzerland. The owner's workspace uses the AI live.
+
+- To record the results again, run `scripts/record-demo.ts` (instructions are in the file).
+- To give visitors live AI, use a paid plan and set `ELF_DEMO_LIVE_AI=1`. Each demo is then limited to 25 AI calls a day, and all demos together to 300.
 
 ## Demo script
 
-1. Choose **Try the demo**, then **Hand over the receipt**. The Elf reads a sample laptop receipt.
+1. Choose **Try the demo**, then **Hand over the receipt**. The Elf opens its reading of a sample laptop receipt.
 2. Choose **Hand over the warranty**. It links the two and starts watching the expiry date.
 3. Close the browser and let the Sprite sleep until its next scheduled check.
 4. Reopen the app. **Home** and **Activity** show what it did while you were away.
 5. Ask **"What should I know about my laptop?"** and follow the references.
-6. Ask for a warranty claim. The draft waits for your approval.
+6. Pick the warranty claim question. The draft waits for your approval.
 
 ## Test evidence
 
@@ -101,12 +108,13 @@ Run on the live Sprite on 28 December 2026 (times in UTC), using fictional sampl
 | Laptop demo with real Gemini | Read a receipt and warranty, matched them by serial number, answered with references, drafted a claim that waits for approval | [4-gemini-demo.txt](docs/evidence/4-gemini-demo.txt) |
 | Email | AgentMail sent a test email, and it arrived | [5-test-email.txt](docs/evidence/5-test-email.txt) |
 | **The whole job, unattended** | With the app closed, the Sprite slept for 16 minutes and woke on schedule. In 11 seconds it collected a sample receipt from Box, read it with Gemini, found the return window closing in 2 days, and sent one reminder email with the receipt attached. The recipient confirmed it arrived | [6-unattended-reminder.txt](docs/evidence/6-unattended-reminder.txt) |
+| Public demo, signed out | Pages load, a visitor gets the saved laptop answer, and every change, upload and email is refused. The visitor made no AI calls | [7-public-demo.txt](docs/evidence/7-public-demo.txt) |
 
 Sleep is measured to within about 5 seconds.
 
-**Automated tests:** 39 pass (`npm test`). They use stand-ins for the AI and the connectors.
+**Automated tests:** 46 pass (`npm test`). They use stand-ins for the AI and the connectors.
 
-**Not tested yet:** photos of documents (PNG and JPG) with the real AI, sending an approved claim to a company, and the public address.
+**Not tested yet:** photos of documents (PNG and JPG) with the real AI, and sending an approved claim to a company.
 
 ## Models and data
 

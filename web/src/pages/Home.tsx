@@ -30,9 +30,9 @@ export function HomePage({ me, onUpload }: { me: Me; onUpload: () => void }) {
     {h.away && <section className="away"><header><Moon size={20} aria-hidden /><h2>While you were away</h2><p>{h.away.shifts} {h.away.shifts === 1 ? "check" : "checks"} since {ago(h.away.since)}{h.away.wakes > 0 && `, waking from sleep ${h.away.wakes === 1 ? "once" : `${h.away.wakes} times`}`}{h.lastRun?.slept_seconds ? ` (last time after ${lasted(h.lastRun.slept_seconds)})` : ""}.</p></header>
       {h.away.events.length ? <ul>{h.away.events.map((e: any) => <EventRow key={e.id} e={e} />)}</ul> : <p className="quiet">Nothing new came up. Everything was in order each time.</p>}</section>}
 
-    {h.kind === "demo" && <HandsOn />}
+    {h.kind === "demo" && <HandsOn saved={!!me.savedQuestions} />}
 
-    {h.drafts.length > 0 && <section><h2>Waiting for your approval</h2>{h.drafts.map((a: any) => <DraftCard key={a.id} action={a} />)}</section>}
+    {h.drafts.length > 0 && <section><h2>Waiting for your approval</h2>{h.drafts.map((a: any) => <DraftCard key={a.id} action={a} demo={!!me.savedQuestions} />)}</section>}
 
     <section>
       <h2>Your Elf noticed something</h2>
@@ -43,7 +43,7 @@ export function HomePage({ me, onUpload }: { me: Me; onUpload: () => void }) {
 
     <div className="two">
       <section><header className="between"><h2>Coming up</h2><Link to="/deadlines" className="more">All deadlines <ArrowRight size={15} aria-hidden /></Link></header>
-        {h.upcoming.length ? <ul className="plain">{h.upcoming.map((d: any) => <li key={d.id}><button className="line" onClick={() => go(d.document_id ? `/documents/${d.document_id}` : "/deadlines")}><span>{d.title}</span><b data-soon={d.days <= 3}>{inDays(d.days)}</b></button></li>)}</ul> : <p className="quiet">No dates to track yet.</p>}</section>
+        {h.upcoming.length ? <ul className="plain">{h.upcoming.map((d: any) => <li key={d.id}><button data-demo-ok className="line" onClick={() => go(d.document_id ? `/documents/${d.document_id}` : "/deadlines")}><span>{d.title}</span><b data-soon={d.days <= 3}>{inDays(d.days)}</b></button></li>)}</ul> : <p className="quiet">No dates to track yet.</p>}</section>
       <section><header className="between"><h2>Recent activity</h2><Link to="/activity" className="more">Full log <ArrowRight size={15} aria-hidden /></Link></header>
         {h.activity.length ? <ul className="feed small">{h.activity.map((e: any) => <EventRow key={e.id} e={e} />)}</ul> : <p className="quiet">The Elf hasn't done anything yet.</p>}</section>
     </div>
@@ -60,12 +60,12 @@ function Slip({ i, days }: { i: any; days?: number }) {
   </li>;
 }
 
-function HandsOn() {
+function HandsOn({ saved }: { saved: boolean }) {
   const { data } = useApi("/documents?q=auralis"), [busy, run] = useBusy();
   const have = (t: string) => (data?.documents ?? []).some((d: any) => d.source === "sample" && d.original_name === `laptop-${t}.pdf`);
   if (!data) return null;
-  const give = (t: string) => run(async () => { const r = await api(`/samples/laptop-${t}/use`, { method: "POST" }); toast("Handed over. Reading it now."); go(`/documents/${r.id}`); });
-  if (have("receipt") && have("warranty")) return <section className="handson"><div><h2>Now ask about the laptop</h2><p>The Elf has read both documents and matched them. Ask what you should know, then have it draft a warranty claim.</p></div><div className="row"><button className="btn primary" onClick={() => go("/ask")}>Ask your Elf</button></div></section>;
-  return <section className="handson"><div><h2>See it read something new</h2><p>Hand over a sample laptop receipt, then its warranty. The Elf reads each one for real and works out that they belong together.</p></div>
+  const give = (t: string) => run(async () => { const r = await api(`/samples/laptop-${t}/use`, { method: "POST" }); toast(saved ? "Handed over. Opening the saved reading." : "Handed over. Reading it now."); go(`/documents/${r.id}`); });
+  if (have("receipt") && have("warranty")) return <section className="handson" data-demo-ok><div><h2>Now ask about the laptop</h2><p>The Elf has read both documents and matched them. Ask what you should know, then have it draft a warranty claim.</p></div><div className="row"><button className="btn primary" onClick={() => go("/ask")}>Ask your Elf</button></div></section>;
+  return <section className="handson" data-demo-ok><div><h2>See it read something new</h2><p>Hand over a sample laptop receipt, then its warranty. {saved ? "You'll see what Gemini read from each one in an earlier run, then the Elf works out live that they belong together." : "The Elf reads each one for real and works out that they belong together."}</p></div>
     <div className="row"><button className="btn primary" disabled={busy || have("receipt")} onClick={() => give("receipt")}>{have("receipt") ? "Receipt handed over" : "Hand over the receipt"}</button><button className="btn" disabled={busy || have("warranty")} onClick={() => give("warranty")}>{have("warranty") ? "Warranty handed over" : "Hand over the warranty"}</button></div></section>;
 }

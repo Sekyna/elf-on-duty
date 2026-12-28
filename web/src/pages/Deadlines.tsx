@@ -14,7 +14,7 @@ export function DeadlinesPage() {
   return <>
     <header className="page between"><div><h1>Deadlines</h1><p>{open ? `Watching ${open} ${open === 1 ? "date" : "dates"} for you.` : "No dates to watch yet."}</p></div><button className="btn" onClick={() => setAdd(true)}><Plus size={17} aria-hidden />Add a reminder</button></header>
     {!data.deadlines.length && <Empty title="Nothing to track yet">Upload something with a date that matters, or add a reminder of your own.</Empty>}
-    {GROUPS.map(([k, label]) => { const list = of(k); if (!list.length) return null; const hide = k === "completed" && !done; return <section key={k} className="group" data-group={k}><h2>{label} <span>{list.length}</span>{k === "completed" && <button className="textbtn" aria-expanded={done} onClick={() => setDone(!done)}>{done ? "Hide" : "Show"}</button>}</h2>{!hide && <ul className="dates">{(k === "completed" ? [...list].reverse() : list).map((d: any) => <Row key={d.id} d={d} />)}</ul>}</section>; })}
+    {GROUPS.map(([k, label]) => { const list = of(k); if (!list.length) return null; const hide = k === "completed" && !done; return <section key={k} className="group" data-group={k}><h2>{label} <span>{list.length}</span>{k === "completed" && <button data-demo-ok className="textbtn" aria-expanded={done} onClick={() => setDone(!done)}>{done ? "Hide" : "Show"}</button>}</h2>{!hide && <ul className="dates">{(k === "completed" ? [...list].reverse() : list).map((d: any) => <Row key={d.id} d={d} />)}</ul>}</section>; })}
     {add && <Add onClose={() => setAdd(false)} today={data.today} />}
   </>;
 }

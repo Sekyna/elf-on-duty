@@ -35,6 +35,8 @@ export async function claude(): Promise<{ client: Anthropic; base: Base }> {
 export function spendCall(user: User) {
   const day = new Date().toISOString().slice(0, 10);
   if (user.kind === "demo") {
+    // Every AI call passes through here, so this holds even if a caller forgets to use the saved results.
+    if (!config.demo.liveAi) throw new AiError("This public demo uses saved results and doesn't call the AI.");
     const mine = get<{ calls: number }>("SELECT calls FROM ai_usage WHERE user_id = ? AND day = ?", user.id, day)?.calls ?? 0;
     const total = all<{ n: number }>("SELECT COALESCE(SUM(calls),0) AS n FROM ai_usage JOIN users ON users.id = user_id WHERE kind = 'demo' AND day = ?", day)[0]!.n;
     if (mine >= config.demo.aiCallsPerDay || total >= config.demo.aiCallsPerDayAllDemos) throw new AiError("This demo has used up its thinking for today. Please come back tomorrow.");

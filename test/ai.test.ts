@@ -12,7 +12,7 @@ const srv = http.createServer(async (req, res) => {
   res.end(JSON.stringify(r.status ? { type: "error", error: { type: "invalid_request_error", message: r.content[0] } } : { id: `msg_${seen.length}`, type: "message", role: "assistant", model: b.model, content: r.content, stop_reason: r.stop_reason ?? "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }));
 });
 await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
-Object.assign(process.env, { ANTHROPIC_BASE_URL: `http://127.0.0.1:${(srv.address() as any).port}`, ANTHROPIC_API_KEY: "test" });
+Object.assign(process.env, { ELF_DEMO_LIVE_AI: "1", ANTHROPIC_BASE_URL: `http://127.0.0.1:${(srv.address() as any).port}`, ANTHROPIC_API_KEY: "test" });
 after(() => srv.close());
 const { all, get } = await import("../src/db.ts");
 const { createUser } = await import("../src/demo.ts");

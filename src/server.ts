@@ -20,6 +20,7 @@ import { ensureSchedule, keepAwake, readAutomation } from "./schedule.ts";
 import { createDemo, createUser } from "./demo.ts";
 import { buildSamples, HANDS_ON, renderSample } from "./samples.ts";
 import { ask } from "./ai/chat.ts";
+import { SAVED_QUESTIONS, savedAnswer, savedOnly } from "./ai/saved.ts";
 import { AiError } from "./ai/client.ts";
 import { approveAndSend, mustAction } from "./actions.ts";
 import { boxStatus } from "./connectors/box.ts";
@@ -104,10 +105,16 @@ const auth: MiddlewareHandler<Env> = async (c, next) => {
 };
 const api = new Hono<Env>();
 api.use("*", auth);
+/** Public visitors can look at everything but change nothing, apart from handing over the samples and picking a saved question. */
+const DEMO_MAY = /^\/api\/(samples\/[\w-]+\/use|chat|notifications\/read)$/;
+api.use("*", async (c, next) => {
+  if (c.req.method !== "GET" && savedOnly(c.get("user")) && !(c.req.method === "POST" && DEMO_MAY.test(c.req.path))) return c.json({ error: "Demo only: this is switched off in the public demo.", demoOnly: true }, 403);
+  await next();
+});
 const uid = (c: Context<Env>) => c.get("user").id;
 
 /* ---------- Home ---------- */
-api.get("/me", async (c) => { const u = c.get("user"); return c.json({ freeAi: !config.geminiPaid && (await usesGemini()), kind: u.kind, name: u.name, timezone: u.timezone, hasDocs: !!get("SELECT 1 FROM documents WHERE user_id=?", u.id) }); });
+api.get("/me", async (c) => { const u = c.get("user"); const saved = savedOnly(u); return c.json({ savedQuestions: saved ? SAVED_QUESTIONS : null, freeAi: !saved && !config.geminiPaid && (await usesGemini()), kind: u.kind, name: u.name, timezone: u.timezone, hasDocs: !!get("SELECT 1 FROM documents WHERE user_id=?", u.id) }); });
 
 const AWAY_MS = 20 * 60_000;
 api.get("/home", async (c) => {
@@ -219,6 +226,7 @@ const mustDeadline = (c: Context<Env>) => { const d = get<Deadline>("SELECT * FR
 api.post("/deadlines", async (c) => {
   const b = await body(c, z.object({ title: z.string().trim().min(1).max(140), due_date: z.string().refine(isDate), document_id: z.string().nullable().optional() })), u = c.get("user"), id = newId();
   if (b.document_id) mustDoc(u.id, b.document_id);
+
   run("INSERT INTO deadlines(id,user_id,document_id,type,title,due_date,basis,explanation,created_at,updated_at) VALUES (?,?,?,'custom',?,?,'manual','You added this reminder.',?,?)", id, u.id, b.document_id ?? null, b.title, b.due_date, now(), now());
   log(u.id, "deadline", `Added a reminder: ${b.title}.`, { deadlineId: id, documentId: b.document_id });
   review(u);
@@ -248,7 +256,7 @@ api.post("/chat", async (c) => {
   asking.add(u.id);
   return streamSSE(c, async (s) => {
     try {
-      const r = await ask(u, b.text, (label) => void s.writeSSE({ event: "step", data: JSON.stringify(label) }));
+      const r = await (savedOnly(u) ? savedAnswer : ask)(u, b.text, (label) => void s.writeSSE({ event: "step", data: JSON.stringify(label) }));
       await s.writeSSE({ event: "answer", data: JSON.stringify({ ...r, action: r.actionId ? mustAction(u, r.actionId) : null }) });
       review(u);
     } catch (e) {

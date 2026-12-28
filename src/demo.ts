@@ -35,7 +35,7 @@ export async function createDemo(timezone: string): Promise<User> {
     run("DELETE FROM activity WHERE user_id = ?", user.id);
     // Older bills were paid; otherwise the demo opens with two alarming overdue notices.
     run("UPDATE deadlines SET status='completed', completed_at=? WHERE user_id=? AND type='bill_payment' AND due_date < ?", now(), user.id, today(timezone));
-    log(user.id, "demo", `Demo workspace filled with ${docs.length} sample documents. Everything from here on is live.`);
+    log(user.id, "demo", `Demo workspace filled with ${docs.length} sample documents. ${config.demo.liveAi ? "Everything from here on is live." : "AI results are saved from an earlier real run. Matching, dates and checks are live."}`);
   });
   return user;
 }

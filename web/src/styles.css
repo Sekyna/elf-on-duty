@@ -35,6 +35,7 @@ aside { position: sticky; top: 0; height: 100dvh; padding: 24px 18px 18px; displ
 nav { display: grid; gap: 3px; } nav a { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 11px; text-decoration: none; font-weight: 550; color: var(--soft); } nav a:hover { background: #efe6d1; color: var(--ink); } nav a[aria-current] { background: var(--moss); color: var(--forest-deep); }
 .aside-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; padding: 0 0 0 12px; font-weight: 550; color: var(--soft); font-size: .94rem; }
 .column { min-width: 0; } main { max-width: 1040px; margin: 0 auto; padding: 8px 40px 88px; outline: 0; }
+.top-actions { display: flex; align-items: center; gap: 10px; } .ask-link { display: none; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper); color: var(--forest-deep); font-size: .92rem; font-weight: 600; text-decoration: none; white-space: nowrap; } .ask-link:hover { background: var(--moss); } .ask-link[aria-current] { background: var(--forest); border-color: var(--forest); color: #fff; }
 .topbar { display: flex; justify-content: flex-end; padding: 16px 40px 0; } .brand.small { display: none; }
 .demo-bar { background: var(--amber-wash); color: var(--amber-ink); padding: 9px 40px; font-size: .92rem; }
 .fab { display: none; }
@@ -94,8 +95,15 @@ dialog { border: 0; padding: 0; border-radius: 20px; width: min(480px, calc(100v
 @media (max-width: 1080px) { .doc-grid { grid-template-columns: 1fr; } .preview { position: static; } .preview iframe { height: 440px; } .details { order: -1; } .two { grid-template-columns: 1fr; gap: 0; } }
 @media (max-width: 800px) {
   .shell { display: block; } aside { position: fixed; inset: auto 0 0; height: auto; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--line); background: var(--paper); z-index: 30; } aside .brand, aside .btn, .aside-foot { display: none; }
-  nav { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; } nav a { flex-direction: column; gap: 3px; padding: 7px 0; font-size: .68rem; text-align: center; line-height: 1.1; } nav a[aria-current] { background: none; color: var(--forest); font-weight: 700; }
+  nav { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; } nav a[href="/ask"] { display: none; } .ask-link { display: inline-flex; } nav a { flex-direction: column; gap: 3px; padding: 7px 0; font-size: .74rem; text-align: center; white-space: nowrap; line-height: 1.1; } nav a[aria-current] { background: none; color: var(--forest); font-weight: 700; }
   main { padding: 8px 18px 170px; } .topbar { justify-content: space-between; align-items: center; padding: 12px 18px 4px; } .brand.small { display: flex; font-size: 1.05rem; } .demo-bar { padding: 9px 18px; }
   .fab { display: grid; place-items: center; position: fixed; right: 18px; bottom: calc(82px + env(safe-area-inset-bottom)); width: 58px; height: 58px; border: 0; border-radius: 19px; background: var(--forest); color: #fff; box-shadow: 0 8px 22px #1f4d3a55; z-index: 29; } .shell:has(.ask-page) .fab { display: none; } .composer { bottom: calc(76px + env(safe-area-inset-bottom)); } .shell:has(.ask-page) main { padding-bottom: 96px; }
   .hero { grid-template-columns: 1fr; gap: 12px; } .hero .elf { width: 104px; height: 104px; } .slip { grid-template-columns: 64px minmax(0, 1fr) auto; } .slip-body { padding: 14px 4px 16px 14px; } .field { grid-template-columns: 1fr; gap: 0; } .date { grid-template-columns: 54px minmax(0, 1fr); gap: 14px; } .date-side { grid-column: 2; flex-direction: row; align-items: center; justify-content: space-between; } .panel { padding: 20px 18px; } .shift { padding: 4px 14px; } .loose { padding: 0 14px 14px; } .toasts { bottom: 96px; } .watch { flex-wrap: wrap; } section { margin-top: 32px; }
 }
+
+.saved-asks { padding: 12px 0 20px; }
+.saved-asks p { margin: 0 0 10px; font-size: .9rem; opacity: .8; }
+.saved-asks div { display: flex; flex-wrap: wrap; gap: 8px; }
+.saved-asks .btn { white-space: normal; text-align: left; }
+.thread { grid-template-columns: minmax(0, 1fr); } .elf-says, .elf-says > div { min-width: 0; } .elf-says > div { grid-template-columns: minmax(0, 1fr); } .refs li .chip { min-width: 0; }
+@media (max-width: 359px) { nav a { font-size: .64rem; } }

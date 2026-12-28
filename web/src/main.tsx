@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type SyntheticEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Activity as ActivityIcon, Bell, CalendarClock, Files, House, LogOut, MessageCircle, Settings as Cog, Upload } from "lucide-react";
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/figtree";
 import "./styles.css";
-import { api, changed, go, stamp, useApi, useLive, usePath } from "./api.ts";
+import { api, changed, demoOnly, go, stamp, useApi, useLive, usePath } from "./api.ts";
 import { Elf } from "./Elf.tsx";
-import { Link, Toasts, toast, uploadFiles, useBusy } from "./ui.tsx";
+import { Dialog, Link, Toasts, toast, uploadFiles, useBusy } from "./ui.tsx";
 import { HomePage } from "./pages/Home.tsx";
 import { DocumentsPage } from "./pages/Documents.tsx";
 import { DocumentPage } from "./pages/Document.tsx";
@@ -15,7 +15,7 @@ import { AskPage } from "./pages/Ask.tsx";
 import { ActivityPage } from "./pages/Activity.tsx";
 import { SettingsPage } from "./pages/Settings.tsx";
 
-export interface Me { kind: "owner" | "demo"; name: string; timezone: string; hasDocs: boolean; freeAi: boolean }
+export interface Me { kind: "owner" | "demo"; name: string; timezone: string; hasDocs: boolean; freeAi: boolean; savedQuestions: string[] | null }
 const NAV = [["/", "Home", House], ["/documents", "Documents", Files], ["/deadlines", "Deadlines", CalendarClock], ["/ask", "Ask your Elf", MessageCircle], ["/activity", "Activity", ActivityIcon], ["/settings", "Settings", Cog]] as const;
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
@@ -33,12 +33,21 @@ function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void })
   useLive();
   const [over, setOver] = useState(false), depth = useRef(0), input = useRef<HTMLInputElement>(null), at = "/" + (path.split("/")[1] ?? "");
   useEffect(() => { document.title = `${NAV.find((n) => n[0] === at)?.[1] ?? "Home"} · Elf on Duty`; }, [at]);
-  const pick = () => input.current?.click();
+  const saved = !!me.savedQuestions, [blocked, setBlocked] = useState(false);
+  useEffect(() => { const show = () => setBlocked(true); window.addEventListener("elf:demo-only", show); return () => window.removeEventListener("elf:demo-only", show); }, []);
+  // In the public demo every control on the page is shown but blocked, unless it is marked data-demo-ok. The server refuses the same actions.
+  const guard = (e: SyntheticEvent) => {
+    if (!saved || !(e.target as Element).closest("button, input, select, textarea, label, form, a[href^='mailto:']") || (e.target as Element).closest("[data-demo-ok]")) return;
+    if (e.type === "click" && !(e.target as Element).closest("button, input, select, textarea, label, a")) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.type !== "mousedown") demoOnly();
+  };
+  const pick = () => saved ? demoOnly() : input.current?.click();
   const files = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
   const page = at === "/documents" && path.split("/")[2] ? <DocumentPage key={path} id={path.split("/")[2]!} /> : at === "/documents" ? <DocumentsPage me={me} onUpload={pick} /> : at === "/deadlines" ? <DeadlinesPage /> : at === "/ask" ? <AskPage me={me} /> : at === "/activity" ? <ActivityPage /> : at === "/settings" ? <SettingsPage me={me} /> : <HomePage me={me} onUpload={pick} />;
   return (
     <div className="shell" onDragEnter={(e) => { if (files(e)) { depth.current++; setOver(true); } }} onDragLeave={(e) => { if (files(e) && --depth.current <= 0) { depth.current = 0; setOver(false); } }} onDragOver={(e) => { if (files(e)) e.preventDefault(); }}
-      onDrop={(e) => { if (!files(e)) return; e.preventDefault(); depth.current = 0; setOver(false); void uploadFiles([...e.dataTransfer.files]); }}>
+      onDrop={(e) => { if (!files(e)) return; e.preventDefault(); depth.current = 0; setOver(false); if (saved) demoOnly(); else void uploadFiles([...e.dataTransfer.files]); }}>
       <a className="skip" href="#main">Skip to content</a>
       <input ref={input} type="file" hidden multiple accept="application/pdf,image/png,image/jpeg" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) void uploadFiles(f); }} />
       <aside>
@@ -48,12 +57,13 @@ function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void })
         <div className="aside-foot"><span>{me.kind === "demo" ? "Demo workspace" : me.name}</span><button className="icon" onClick={onOut} title={me.kind === "demo" ? "Leave the demo" : "Sign out"} aria-label={me.kind === "demo" ? "Leave the demo" : "Sign out"}><LogOut size={17} /></button></div>
       </aside>
       <div className="column">
-        {me.kind === "demo" && <p className="demo-bar"><strong>Demo workspace.</strong> Sample paperwork from fictional companies, visible only to you and removed after a few days.</p>}
+        {me.kind === "demo" && <p className="demo-bar"><strong>Demo workspace.</strong> Sample paperwork from fictional companies, visible only to you and removed after a few days.{saved && " What the AI read and wrote is saved from an earlier real run with Google Gemini. Matching, dates, reminders and scheduled checks run live."}</p>}
         {me.freeAi && <p className="demo-bar"><strong>Use sample papers only.</strong> Documents and questions here are read by Google Gemini's free tier. Google may use them to improve its products, and people may review them.</p>}
-        <div className="topbar"><Link to="/" className="brand small"><img src="/elf.svg" alt="" width={30} height={30} /><span>Elf on Duty</span></Link><Bells /></div>
-        <main id="main" tabIndex={-1}>{page}</main>
+        <div className="topbar"><Link to="/" className="brand small"><img src="/elf.svg" alt="" width={30} height={30} /><span>Elf on Duty</span></Link><div className="top-actions"><Link to="/ask" className="ask-link" aria-current={at === "/ask" ? "page" : undefined}><MessageCircle size={18} aria-hidden />Ask your Elf</Link><Bells /></div></div>
+        <main id="main" tabIndex={-1} onMouseDownCapture={guard} onClickCapture={guard} onSubmitCapture={guard}>{page}</main>
       </div>
       <button className="fab" onClick={pick} aria-label="Upload documents"><Upload size={22} /></button>
+      {blocked && <Dialog title="Demo only" onClose={() => setBlocked(false)}><p>This feature is switched off in the public demo. You can still hand over the sample papers on Home and pick a question in Ask your Elf.</p></Dialog>}
       {over && <div className="drop"><div><Elf mood="working" size={130} /><h2>Hand it over</h2><p>PDF, PNG or JPG, up to 15 MB each</p></div></div>}
     </div>
   );

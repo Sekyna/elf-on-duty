@@ -1,6 +1,7 @@
 import "./helpers.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
+process.env.ELF_DEMO_LIVE_AI = "1"; // here demo workspaces may be changed; test/saved.test.ts covers the locked public demo
 const { app } = await import("../src/server.ts");
 const { newSetupToken } = await import("../src/auth.ts");
 const { get, run } = await import("../src/db.ts");
@@ -29,7 +30,7 @@ test("a demo visitor sees only their own workspace", async () => {
 test("cross-site writes and unsupported files are refused", async () => {
   assert.equal((await post("/api/deadlines", { title: "x", due_date: "2027-01-01" }, demo, { origin: "https://evil.example" })).status, 403);
   const f = new FormData(); f.append("file", new File(["<script>alert(1)</script>"], "bill.pdf", { type: "application/pdf" }));
-  const r = await app.request("http://elf.test/api/documents", { method: "POST", headers: { cookie: demo, host: "elf.test" }, body: f }); assert.equal(r.status, 415);
+  const r = await app.request("http://elf.test/api/documents", { method: "POST", headers: { cookie: owner, host: "elf.test" }, body: f }); assert.equal(r.status, 415);
 });
 test("search, corrections and deadlines work end to end", async () => {
   const d = ((await (await read("/api/documents?q=headphones", demo)).json()) as any).documents; assert.equal(d[0].title, "Sonder headphones receipt");

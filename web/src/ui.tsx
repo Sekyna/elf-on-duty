@@ -29,7 +29,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   return <dialog ref={ref} onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }} aria-label={title}><div className="dialog"><header><h2>{title}</h2><button className="icon" aria-label="Close" onClick={() => ref.current?.close()}><X size={18} /></button></header>{children}</div></dialog>;
 }
 export const Empty = ({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) => <div className="empty"><h3>{title}</h3><p>{children}</p>{action}</div>;
-export const Loading = ({ error, retry }: { error?: string | null; retry?: () => void }) => error ? <div className="empty"><h3>That didn't load</h3><p>{error}</p><button className="btn" onClick={retry}>Try again</button></div> : <div className="loading" role="status" aria-label="Loading"><i /><i /><i /></div>;
+export const Loading = ({ error, retry }: { error?: string | null; retry?: () => void }) => error ? <div className="empty"><h3>That didn't load</h3><p>{error}</p><button data-demo-ok className="btn" onClick={retry}>Try again</button></div> : <div className="loading" role="status" aria-label="Loading"><i /><i /><i /></div>;
 
 export async function uploadFiles(files: File[], open = true) {
   let last: string | null = null;

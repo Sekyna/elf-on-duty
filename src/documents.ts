@@ -4,6 +4,7 @@ import { log } from "./activity.ts";
 import { cleanName, deleteFile, readFile, saveFile, UserError } from "./storage.ts";
 import { extract, normalise, validate } from "./ai/extract.ts";
 import { AiError } from "./ai/client.ts";
+import { savedOnly, savedReading } from "./ai/saved.ts";
 import { formatDate, today } from "./dates.ts";
 import { fieldsOf, linkedDocs, syncDeadlines } from "./deadlines.ts";
 import { linkDocument } from "./relations.ts";
@@ -64,9 +65,10 @@ export async function processDocument(user: User, id: string): Promise<boolean> 
   const before = getDoc(user.id, id)?.error;
   const doc = get<Doc>("UPDATE documents SET status='processing', claimed_at=?, attempts=attempts+1, error=NULL WHERE id=? AND user_id=? AND status='queued' RETURNING *", now(), id, user.id);
   if (!doc) return false;
-  if (!before) log(user.id, "reading", `Reading "${doc.title}".`, { status: "working", documentId: id });
+  const saved = savedOnly(user);
+  if (!before) log(user.id, "reading", `${saved ? "Opening the saved reading of" : "Reading"} "${doc.title}".`, { status: "working", documentId: id });
   try {
-    const raw = await extract(user, doc.mime, readFile(doc.file));
+    const raw = saved ? savedReading(user, doc) : await extract(user, doc.mime, readFile(doc.file));
     const fields = validate(raw, today(user.timezone));
     if (!getDoc(user.id, id)) return false; // deleted while being read
     tx(() => {
@@ -76,7 +78,7 @@ export async function processDocument(user: User, id: string): Promise<boolean> 
       const fresh = getDoc(user.id, id)!;
       reindex(fresh);
       const good = fields.filter((f) => f.status === "ok"), unsure = fields.filter((f) => f.status === "uncertain");
-      log(user.id, "extracted", `Read "${fresh.title}": found ${good.slice(0, 4).map((f) => FIELD_LABELS[f.key]).join(", ") || "no clear details"}${good.length > 4 ? ` and ${good.length - 4} more` : ""}.`, { documentId: id });
+      log(user.id, "extracted", `${saved ? "Opened the saved reading of" : "Read"} "${fresh.title}": found ${good.slice(0, 4).map((f) => FIELD_LABELS[f.key]).join(", ") || "no clear details"}${good.length > 4 ? ` and ${good.length - 4} more` : ""}.`, { documentId: id });
       if (unsure.length) log(user.id, "uncertain", `Not sure about the ${unsure.map((f) => FIELD_LABELS[f.key]).join(", ")} on "${fresh.title}". Please check.`, { status: "attention", documentId: id });
       settle(fresh);
     });

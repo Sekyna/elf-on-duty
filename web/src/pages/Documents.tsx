@@ -11,8 +11,8 @@ export function DocumentsPage({ onUpload }: { me: Me; onUpload: () => void }) {
   const total = data ? Object.values<number>(data.counts).reduce((a, b) => a + b, 0) : 0;
   return <>
     <header className="page"><h1>Documents</h1><p>Everything your Elf remembers.</p></header>
-    <div className="search"><Search size={18} aria-hidden /><input type="search" aria-label="Search documents" placeholder="Search by shop, product or anything printed on them" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-    {data && total > 0 && <div className="filters" role="group" aria-label="Filter by type"><button aria-pressed={!type} onClick={() => setType("")}>All {total}</button>{Object.entries(DOC_LABEL).filter(([k]) => data.counts[k]).map(([k, l]) => <button key={k} aria-pressed={type === k} onClick={() => setType(type === k ? "" : k)}>{l} {data.counts[k]}</button>)}</div>}
+    <div className="search" data-demo-ok><Search size={18} aria-hidden /><input type="search" aria-label="Search documents" placeholder="Search by shop, product or anything printed on them" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+    {data && total > 0 && <div data-demo-ok className="filters" role="group" aria-label="Filter by type"><button aria-pressed={!type} onClick={() => setType("")}>All {total}</button>{Object.entries(DOC_LABEL).filter(([k]) => data.counts[k]).map(([k, l]) => <button key={k} aria-pressed={type === k} onClick={() => setType(type === k ? "" : k)}>{l} {data.counts[k]}</button>)}</div>}
     {!data ? <Loading error={error} retry={reload} /> : data.documents.length ? <ul className="docs">{data.documents.map((d: any) => <li key={d.id}><Link to={`/documents/${d.id}`} className="doc">
       <span className="doc-icon" data-type={d.doc_type}><DocIcon type={d.doc_type} size={20} /></span>
       <span className="doc-main"><strong>{d.title}</strong><small>{[d.status === "ready" ? DOC_ONE[d.doc_type] : null, d.merchant, money(d.amount, d.currency)].filter(Boolean).join(" · ") || d.original_name}</small></span>

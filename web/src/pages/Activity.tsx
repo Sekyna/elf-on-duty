@@ -19,6 +19,6 @@ export function ActivityPage() {
     {!events.length && <Empty title="A clean slate">Upload a document or wait for the next check, and it will be logged here.</Empty>}
     {groups.map((g, i) => <div key={g.items[0].id}>{g.day !== groups[i - 1]?.day && <h2 className="dayhead">{g.day}</h2>}
       {g.run ? <section className="shift"><header><strong>{TRIGGER[g.run.trigger] ?? "Shift"}</strong><span>{g.run.slept_seconds && g.run.trigger === "schedule" ? `Woke after ${lasted(g.run.slept_seconds)} asleep. ` : ""}{g.run.finished_at ? `Took ${Math.max(1, Math.round((Date.parse(g.run.finished_at) - Date.parse(g.run.started_at)) / 1000))} s` : g.run.status === "running" ? "In progress" : ""}</span>{["failed", "interrupted"].includes(g.run.status) && <em className="tag warn">{g.run.status === "failed" ? "Stopped early" : "Interrupted"}</em>}</header><ul className="feed">{g.items.map((e) => <EventRow key={e.id} e={e} />)}</ul></section> : <ul className="feed loose">{g.items.map((e) => <EventRow key={e.id} e={e} />)}</ul>}</div>)}
-    {data.events.length >= 80 && !end && <button className="btn" onClick={more}>Show older</button>}
+    {data.events.length >= 80 && !end && <button data-demo-ok className="btn" onClick={more}>Show older</button>}
   </>;
 }

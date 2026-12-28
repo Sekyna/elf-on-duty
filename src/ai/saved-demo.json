@@ -1,0 +1,187 @@
+{
+ "recorded": "2026-12-28",
+ "by": "Google Gemini",
+ "readings": {
+  "laptop-receipt": {
+   "doc_type": "receipt",
+   "title": "Fenwright Electronics sales receipt",
+   "summary": "Sales receipt from Fenwright Electronics for the purchase of an Auralis Book 14 Pro laptop for GBP 1,149.00 on {{laptop_bought:long}}.",
+   "fields": [
+    {
+     "key": "reference_number",
+     "value": "FW-208813",
+     "confidence": "high",
+     "evidence": "FW-208813",
+     "note": null
+    },
+    {
+     "key": "purchase_date",
+     "value": "{{laptop_bought:iso}}",
+     "confidence": "high",
+     "evidence": "{{laptop_bought:long}}",
+     "note": null
+    },
+    {
+     "key": "product",
+     "value": "Auralis Book 14 Pro laptop, 16 GB / 512 GB",
+     "confidence": "high",
+     "evidence": "Auralis Book 14 Pro laptop, 16 GB / 512 GB",
+     "note": null
+    },
+    {
+     "key": "serial_number",
+     "value": "AB14-7QX2-90518",
+     "confidence": "high",
+     "evidence": "AB14-7QX2-90518",
+     "note": null
+    },
+    {
+     "key": "amount",
+     "value": "1149.00",
+     "confidence": "high",
+     "evidence": "GBP 1,149.00",
+     "note": null
+    },
+    {
+     "key": "currency",
+     "value": "GBP",
+     "confidence": "high",
+     "evidence": "GBP",
+     "note": null
+    },
+    {
+     "key": "return_window_days",
+     "value": "30",
+     "confidence": "high",
+     "evidence": "30 days",
+     "note": null
+    },
+    {
+     "key": "merchant",
+     "value": "Fenwright Electronics",
+     "confidence": "high",
+     "evidence": "Fenwright Electronics",
+     "note": null
+    },
+    {
+     "key": "spend_category",
+     "value": "electronics",
+     "confidence": "high",
+     "evidence": "Auralis Book 14 Pro laptop",
+     "note": null
+    },
+    {
+     "key": "contact_email",
+     "value": "support@fenwright.example",
+     "confidence": "high",
+     "evidence": "support@fenwright.example",
+     "note": null
+    },
+    {
+     "key": "contact_phone",
+     "value": "0113 555 0142",
+     "confidence": "high",
+     "evidence": "0113 555 0142",
+     "note": null
+    },
+    {
+     "key": "terms",
+     "value": "Unopened items may be returned within 30 days of purchase with this receipt.",
+     "confidence": "high",
+     "evidence": "Unopened items may be returned within 30 days of purchase with this receipt.",
+     "note": null
+    }
+   ],
+   "text": "Fenwright Electronics\n14 Market Row, Leeds, LS1 6DT\n\nSALES RECEIPT\n\nReceipt number\nFW-208813\nPurchase date\n{{laptop_bought:long}}\nPayment\nVisa ending 4417\n\nAuralis Book 14 Pro laptop, 16 GB / 512 GB\nGBP 1,149.00\nSerial number AB14-7QX2-90518\n\nTotal paid\nGBP 1,149.00\n\nUnopened items may be returned within 30 days of purchase with this receipt.\nHelp: support@fenwright.example or 0113 555 0142\n\nSAMPLE DOCUMENT. Fictional companies and products, for demonstration only."
+  },
+  "laptop-warranty": {
+   "doc_type": "warranty",
+   "title": "Auralis Book 14 Pro warranty certificate",
+   "summary": "Limited warranty certificate for the Auralis Book 14 Pro, valid for 12 months until {{laptop_end:us}}.",
+   "fields": [
+    {
+     "key": "product",
+     "value": "Auralis Book 14 Pro",
+     "confidence": "high",
+     "evidence": "Auralis Book 14 Pro",
+     "note": null
+    },
+    {
+     "key": "serial_number",
+     "value": "AB14-7QX2-90518",
+     "confidence": "high",
+     "evidence": "AB14-7QX2-90518",
+     "note": null
+    },
+    {
+     "key": "warranty_months",
+     "value": "12",
+     "confidence": "high",
+     "evidence": "12 months",
+     "note": null
+    },
+    {
+     "key": "warranty_expiry",
+     "value": "{{laptop_end:iso}}",
+     "confidence": "high",
+     "evidence": "{{laptop_end:long}}",
+     "note": null
+    },
+    {
+     "key": "merchant",
+     "value": "Auralis Computing",
+     "confidence": "high",
+     "evidence": "Auralis Computing",
+     "note": null
+    },
+    {
+     "key": "spend_category",
+     "value": "electronics",
+     "confidence": "medium",
+     "evidence": "Auralis Book 14 Pro",
+     "note": null
+    },
+    {
+     "key": "contact_email",
+     "value": "claims@auralis.example",
+     "confidence": "high",
+     "evidence": "claims@auralis.example",
+     "note": null
+    },
+    {
+     "key": "terms",
+     "value": "Covers faults in materials and workmanship, including battery, display and keyboard. Does not cover accidental damage, liquid damage or normal wear.",
+     "confidence": "high",
+     "evidence": "Covers faults in materials and workmanship, including battery, display and keyboard. Does not cover accidental damage, liquid damage or normal wear.",
+     "note": null
+    }
+   ],
+   "text": "Auralis Computing Customer Care, 8 Foundry Lane, Cambridge, CB1 3QA LIMITED WARRANTY CERTIFICATE Product Auralis Book 14 Pro Serial number AB14-7QX2-90518 Warranty length 12 months Cover ends {{laptop_end:long}} Covers faults in materials and workmanship, including battery, display and keyboard. Does not cover accidental damage, liquid damage or normal wear. Claims must reach us before cover ends, with proof of purchase and a description of the fault. Claims: claims@auralis.example SAMPLE DOCUMENT. Fictional companies and products, for demonstration only."
+  }
+ },
+ "answers": [
+  {
+   "question": "What should I know about my laptop?",
+   "text": "You own an Auralis Book 14 Pro laptop (16 GB / 512 GB), purchased from Fenwright Electronics on {{laptop_bought:long}} for GBP 1,149.00 [[laptop-receipt.pdf]].\n\n- Serial number: AB14-7QX2-90518 [[laptop-receipt.pdf]].\n- Its 12-month warranty expires on {{laptop_end:long}} (in {{laptop_end:days}}) [[laptop-warranty.pdf]].\n- The warranty covers faults in materials and workmanship, including the battery, display, and keyboard, but does not cover accidental damage, liquid damage, or normal wear [[laptop-warranty.pdf]].",
+   "draft": null
+  },
+  {
+   "question": "Can I still return my headphones?",
+   "text": "Yes, you can still return your headphones. The calculated return window closes in {{phones_return:days}} on {{phones_return:iso}} [[headphones-receipt.pdf]].",
+   "draft": null
+  },
+  {
+   "question": "Draft a warranty claim for my laptop. The screen flickers.",
+   "text": "I've drafted a warranty claim for your laptop [[laptop-receipt.pdf]] [[laptop-warranty.pdf]]. It's ready for your review below.",
+   "draft": {
+    "kind": "warranty_claim",
+    "subject": "Warranty Claim - Auralis Book 14 Pro - AB14-7QX2-90518",
+    "body": "Dear Auralis Computing, I am writing to submit a warranty claim for my Auralis Book 14 Pro laptop, serial number AB14-7QX2-90518, purchased on {{laptop_bought:iso}} under reference FW-208813. The issue I am experiencing is that the screen flickers. Please find my supporting documents attached. I look forward to your assistance. Sincerely, [your name]",
+    "documents": [
+     "laptop-receipt.pdf",
+     "laptop-warranty.pdf"
+    ]
+   }
+  }
+ ]
+}

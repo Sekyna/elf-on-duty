@@ -20,5 +20,6 @@ export const config = {
   automationName: "elf-shift",
   maxUploadBytes: 15 * 1024 * 1024,
   maxDocsPerUser: 1000,
-  demo: { maxDocs: 25, aiCallsPerDay: 25, aiCallsPerDayAllDemos: 300, ttlDays: 3 },
+  /** Visitors get saved AI results unless this is set. Only set it with a paid AI plan: Gemini's free tier may not serve the public everywhere. */
+  demo: { liveAi: process.env.ELF_DEMO_LIVE_AI === "1", maxDocs: 25, aiCallsPerDay: 25, aiCallsPerDayAllDemos: 300, ttlDays: 3 },
 };
