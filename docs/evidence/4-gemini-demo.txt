@@ -1,0 +1,46 @@
+Laptop demo with real Gemini, 28 Dec 2026
+Original output, trimmed to the lines about this test. Account IDs and email addresses removed.
+
+0.1s connections box 
+0.1s connections claude 
+0.1s connections gemini 
+4.3s receipt ready  Fenwright Electronics sales receipt 
+  amount=1149 (ok); contact_email=support@fenwright.example (ok); contact_phone=0113 555 0142 (ok); currency=GBP (ok); merchant=Fenwright Electronics (ok); product=Auralis Book 14 Pro laptop (ok); purchase_date=2026-01-09 (ok); reference_number=FW-208813 (ok); return_window_days=30 (ok); serial_number=AB14-7QX2-90518 (ok); spend_category=electronics (ok); terms=Unopened items may be returned within 30 days of purchase with this receipt. (ok) 
+  deadlines: return_window 2026-02-08 calculated 
+  related: []
+9.3s warranty ready  Auralis Book 14 Pro limited warranty certificate 
+  contact_email=claims@auralis.example (ok); merchant=Auralis Computing (ok); product=Auralis Book 14 Pro (ok); serial_number=AB14-7QX2-90518 (ok); spend_category=electronics (ok); terms=Covers faults in materials and workmanship, including battery, display and keyboard. Does not cover accidental damage, liquid damage or normal wear. Claims must reach us before cover ends, with proof of purchase and a description of the fault. (ok); warranty_expiry=2027-01-09 (ok); warranty_months=12 (ok) 
+  deadlines: warranty_expiry 2027-01-09 stated 
+  related: [{"id":"[id]","title":"Fenwright Electronics sales receipt","doc_type":"receipt","reason":"Both show serial number AB14-7QX2-90518."}]
+9.3s receipt now related: [{"id":"[id]","title":"Auralis Book 14 Pro limited warranty certificate","doc_type":"warranty","reason":"Both show serial number AB14-7QX2-90518."}]
+18.1s Q: What should I know about my laptop? 
+event: step
+data: "Looking for \"laptop\""
+
+event: step
+data: "Checking your deadlines"
+
+event: step
+data: "Reading \"Auralis Book 14 Pro limited warranty certificate\""
+
+event: step
+data: "Reading \"Fenwright Electronics sales receipt\""
+
+event: answer
+data: {"text":"Your Auralis Book 14 Pro laptop was purchased from Fenwright Electronics on 9 January 2026 for £1,149.00 [[[id]]]. \n\n- Serial number: AB14-7QX2-90518 [[[id]]]\n- Warranty expiry: 9 January 2027 (in 12 days) [[[id]]]\n- Warranty coverage: covers faults in materials and workmanship, including the battery, display, and keyboard, but excludes accidental or liquid damage [[[id]]]","refs":[{"id":"[id]","title":"Fenwright Electronics sales receipt","doc_type":"receipt"},{"id":"[id]","title":"Auralis Book 14 Pro limited warranty certificate","doc_type":"warranty"}],"actionId":null,"action":null}
+
+
+29.9s Q: Draft a warranty claim for my laptop, the screen flickers. 
+event: step
+data: "Looking for \"laptop\""
+
+event: step
+data: "Drafting the email"
+
+event: answer
+data: {"text":"I have drafted a warranty claim for your laptop attached to your sales receipt [[[id]]] and warranty certificate [[[id]]], noting that the screen flickers. You can review and approve it above.","refs":[{"id":"[id]","title":"Fenwright Electronics sales receipt","doc_type":"receipt"},{"id":"[id]","title":"Auralis Book 14 Pro limited warranty certificate","doc_type":"warranty"}],"actionId":"[id]","action":{"id":"[id]","user_id":"[id]","kind":"warranty_claim","status":"awaiting_approval","to_email":"claims@auralis.example","subject":"Warranty Claim: Auralis Book 14 Pro (Serial: AB14-7QX2-90518)","body":"Dear Auralis Computing Team, I am writing to submit a warranty claim for my Auralis Book 14 Pro (Serial Number: AB14-7QX2-90518), which I purchased on January 9, 2026 (Ref: FW-208813). Unfortunately, the screen flickers. As my warranty is valid until January 9, 2027, I would like to request a repair under the terms of my coverage. I have attached my sales receipt and the warranty certificate for your reference. Please let me know the next steps for processing this claim. Thank you for your assistance. Best regards, [your name]","document_ids":"[\"[id]\",\"[id]\"]","error":null,"provider_id":null,"created_at":"2026-12-28T21:18:14.888Z","updated_at":"2026-12-28T21:18:14.888Z","approved_at":null}}
+
+
+exit 0
+--- errors
+2026-12-28T21:13:30.482Z [stderr] gemini error: gemini answered 403: {"error":"endpoint is not supported by the Google Gemini connector"}

@@ -1,0 +1,126 @@
+# Elf on Duty
+
+**Your paperwork takes care of itself.**
+
+Hand your Elf a receipt, bill, warranty or subscription. It reads the document, remembers it, works out the dates that matter, and wakes up on its own to warn you before one slips past. It lives on a [Fly.io Sprite](https://fly.io/sprites), so it keeps working when your browser is closed.
+
+## What it does
+
+- **Reads** PDFs, PNGs and JPGs with Gemini or Claude, and asks you when a detail is unclear.
+- **Remembers** everything in SQLite on the Sprite's disk, and links related documents, such as a receipt and its warranty.
+- **Watches** return windows, bills, renewals and warranties. Each date says whether it was printed on the document, calculated or unconfirmed.
+- **Wakes itself** with a Sprites Automation, checks every deadline, and records what it did.
+- **Answers questions** from your documents, with references.
+- **Drafts** return requests and warranty claims. Nothing is sent to a company until you approve it, and it never makes payments.
+
+## How it works
+
+```
+Browser ──► http service (src/server.ts) ──┐
+                                           ├──► SQLite + files on the Sprite's disk
+Sprites Automation ──► src/agent/run.ts ───┘
+   wakes the Sprite        one "shift"
+                                │
+                                └──► Sprites connectors: Gemini or Claude, Box, AgentMail
+```
+
+- **The agent does not depend on the web app.** The automation starts `src/agent/run.ts` as its own process.
+- **Dates are code, not AI.** The model extracts what is printed; `src/deadlines.ts` calculates dates. It never assumes a standard return policy.
+- **Reminders are not repeated.** Each has a unique key in the database, so overlapping runs cannot create it twice.
+- **Sleep is measured.** The web service writes a heartbeat; a gap shows that the Sprite was suspended (`src/agent/heartbeat.ts`).
+- **Uploaded documents are untrusted.** Text inside them is treated as data, and the chat has no tool that can send anything.
+- **Connector credentials stay with Fly.** The app calls the Sprites gateway and never sees the keys.
+
+| Connector | Used for |
+|---|---|
+| Gemini or Claude | Reading documents, answering questions, wording drafts. Gemini is used if both are connected |
+| Box | Filing a copy of each document, and collecting files dropped in an "Inbox" folder |
+| AgentMail | Reminder emails, and messages you have approved |
+
+Deleting a document in the app leaves its copy in Box.
+
+## Run it locally
+
+Needs Node 24 or later.
+
+```bash
+npm ci
+npm run build
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+npm start        # http://localhost:8080
+```
+
+Choose **Try the demo** for a private workspace of fictional sample documents. Box, AgentMail and scheduled wake-ups only work on a Sprite.
+
+```bash
+npm test
+npm run typecheck
+```
+
+The tests use stand-ins for Claude and the connectors, so they do not prove the live services work.
+
+## Deploy to a Sprite
+
+```bash
+fly auth login
+fly sprites create use-elf-on-duty --skip-console
+bash scripts/deploy.sh use-elf-on-duty
+```
+
+The script builds the app, copies it over, starts the `http` service and leaves existing data alone. The app then creates its own hourly `elf-shift` automation.
+
+1. In the Fly dashboard, open **Sprites → Connectors**, add Gemini or Claude, Box and AgentMail, and give the `use-elf-on-duty` Sprite access to each.
+2. Create your one-time owner link, using your Sprite's own URL:
+
+   ```bash
+   fly sprites exec -s use-elf-on-duty --no-stdin -- bash -lc 'cd ~/elf && ELF_DATA_DIR=~/elf-data npm run owner-link -- https://YOUR-SPRITE-URL'
+   ```
+
+3. Open the link, choose a passphrase, then add your email address in **Settings**.
+
+The URL is private to your Fly organization by default. Making it public lets anyone try the demo, which uses your AI allowance or credit. Demo workspaces are limited to 25 AI calls a day each and 300 a day in total, and are removed after 3 days.
+
+## Demo script
+
+1. Choose **Try the demo**, then **Hand over the receipt**. The Elf reads a sample laptop receipt.
+2. Choose **Hand over the warranty**. It links the two and starts watching the expiry date.
+3. Close the browser and let the Sprite sleep until its next scheduled check.
+4. Reopen the app. **Home** and **Activity** show what it did while you were away.
+5. Ask **"What should I know about my laptop?"** and follow the references.
+6. Ask for a warranty claim. The draft waits for your approval.
+
+## Test evidence
+
+Run on the live Sprite on 28 December 2026 (times in UTC), using fictional sample papers. The linked files hold the original output, trimmed to the lines about each test, with account IDs and addresses removed.
+
+| What was tested | Result | Evidence |
+|---|---|---|
+| Memory survives a restart | The app restarted and still had all 8 documents | [1-restart.txt](docs/evidence/1-restart.txt) |
+| Wakes itself, no browser open | Asleep for 73 seconds, woken by the 21:00 schedule, checked its deadlines, prepared no repeat reminders | [2-wake-up.txt](docs/evidence/2-wake-up.txt) |
+| Box | Uploaded a file and read back an identical copy; collected a file from the Inbox once, not twice | [3-box.txt](docs/evidence/3-box.txt) |
+| Laptop demo with real Gemini | Read a receipt and warranty, matched them by serial number, answered with references, drafted a claim that waits for approval | [4-gemini-demo.txt](docs/evidence/4-gemini-demo.txt) |
+| Email | AgentMail sent a test email, and it arrived | [5-test-email.txt](docs/evidence/5-test-email.txt) |
+| **The whole job, unattended** | With the app closed, the Sprite slept for 16 minutes and woke on schedule. In 11 seconds it collected a sample receipt from Box, read it with Gemini, found the return window closing in 2 days, and sent one reminder email with the receipt attached. The recipient confirmed it arrived | [6-unattended-reminder.txt](docs/evidence/6-unattended-reminder.txt) |
+
+Sleep is measured to within about 5 seconds.
+
+**Automated tests:** 39 pass (`npm test`). They use stand-ins for the AI and the connectors.
+
+**Not tested yet:** photos of documents (PNG and JPG) with the real AI, sending an approved claim to a company, and the public address.
+
+## Models and data
+
+**Gemini** (`gemini-3.5-flash-lite`, falling back to other Flash models when it is busy; change with `ELF_GEMINI_MODELS`). On the free tier, Google may use and review what the app sends, so use sample documents only; the app shows a warning. Google's terms also require a paid key before you offer the app to people in the UK, the EEA or Switzerland. With a paid key, set `ELF_GEMINI_PAID=1` to remove the warning.
+
+**Claude**, when Gemini is not connected.
+It uses `claude-opus-5-6`, which requires 30-day data retention. If the model declines a request, the API may use a fallback model.
+
+## Short public address (optional)
+
+`forwarder/` is a small Fly app that passes requests from `use-elf-on-duty.fly.dev` to the Sprite. It holds no data or secrets. It needs the Sprite's URL to be public.
+
+```bash
+fly sprites config update use-elf-on-duty --url-auth public
+fly apps create use-elf-on-duty
+fly deploy forwarder --ha=false
+```

@@ -1,0 +1,17 @@
+Restart keeps memory, 28 Dec 2026, Sprite use-elf-on-duty (demo workspace)
+Original output, trimmed to the lines about this test. Account IDs and email addresses removed.
+
+URL: https://use-elf-on-duty-caqgt.sprites.app
+curl: (7) Failed to connect to localhost port 8080 after 0 ms: Could not connect to server
+{"ok":true,"onSprite":true}
+URL: https://use-elf-on-duty-caqgt.sprites.app
+Auth: sprite
+
+Private: only signed-in org admins can open it.
+Make it public: fly sprites config update use-elf-on-duty --org [org] --url-auth public
+{"ok":true} demo 200
+{"ok":true,"onSprite":true}
+2
+documents after restart 8
+"enabled":true
+"next_run_at":"2026-12-28T21:00:00Z"

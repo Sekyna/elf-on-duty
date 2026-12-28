@@ -1,0 +1,34 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { ExternalLink, Trash2 } from "lucide-react";
+import type { Me } from "../main.tsx";
+import { api, DEADLINE_LABEL, stamp, useApi } from "../api.ts";
+import { Loading, useBusy } from "../ui.tsx";
+
+const CONNECT: Record<string, [string, string]> = { gemini: ["Google Gemini", "Reads your documents and answers questions. Used first when connected"], claude: ["Claude", "Reads your documents and answers questions when Gemini isn't connected"], box: ["Box", "Keeps your originals, and collects files you drop in the inbox"], agentmail: ["AgentMail", "Sends your reminders and the emails you approve"] };
+const STATE: Record<string, string> = { connected: "Connected", restricted: "Connected, but this Sprite isn't allowed to use it", available: "Not connected", unavailable: "Only available on a Sprite" };
+const zones: string[] = (Intl as any).supportedValuesOf?.("timeZone") ?? [];
+
+export function SettingsPage({ me }: { me: Me }) {
+  const [fresh, setFresh] = useState(0), { data, error, reload } = useApi(`/settings${fresh ? "?fresh=1" : ""}`), [f, setF] = useState<any>(null), [busy, run] = useBusy();
+  useEffect(() => { if (data && !f) setF(data); }, [data]);
+  useEffect(() => { const again = () => { if (!document.hidden) { setFresh(1); void reload(); } }; window.addEventListener("focus", again); return () => window.removeEventListener("focus", again); }, [reload]);
+  if (!data || !f) return <Loading error={error} retry={reload} />;
+  const owner = me.kind === "owner", up = (p: object) => setF({ ...f, ...p }), toggle = (list: any[], v: any) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const save = (e: FormEvent) => { e.preventDefault(); void run(() => api("/settings", { method: "PUT", body: { name: f.name, timezone: f.timezone, email: f.email ?? "", email_enabled: f.email_enabled && !!f.email, attach_documents: f.attach_documents, offsets: f.offsets, muted_types: f.muted_types, schedule: f.schedule, schedule_hour: Number(f.schedule_hour), schedule_paused: f.schedule_paused } }), "Settings saved."); };
+  return <>
+    <header className="page"><h1>Settings</h1><p>How your Elf works for you.</p></header>
+    {data.connectors && <section className="panel"><h2>Connections</h2><p className="quiet">These go through Fly.io connectors, so no keys or passwords are ever stored here.</p><ul className="plain">{Object.entries(CONNECT).map(([k, [n, what]]) => { const c = data.connectors[k]; return <li key={k} className="connect"><div><strong>{n}</strong><p>{what}</p></div><span className={`tag ${c.state === "connected" ? "" : "warn"}`} title={c.reason}>{STATE[c.state]}</span>{c.state !== "connected" && c.setupUrl && <a className="btn sm" href={c.setupUrl} target="_blank" rel="noreferrer">{c.state === "restricted" ? "Allow it" : "Connect"} <ExternalLink size={14} aria-hidden /></a>}</li>; })}</ul></section>}
+    <form onSubmit={save}>
+      <section className="panel"><h2>Reminders</h2>
+        {owner ? <><label htmlFor="em">Email me at</label><input id="em" type="email" value={f.email ?? ""} onChange={(e) => up({ email: e.target.value })} placeholder="you@example.com" /><label className="check"><input type="checkbox" checked={f.email_enabled} disabled={!f.email} onChange={(e) => up({ email_enabled: e.target.checked })} />Send reminders by email</label><label className="check"><input type="checkbox" checked={f.attach_documents} onChange={(e) => up({ attach_documents: e.target.checked })} />Attach the original document</label>{data.email && data.connectors.agentmail.state === "connected" && <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => api("/settings/test-email", { method: "POST" }), "Test email sent.")}>Send a test email</button>}</> : <p className="quiet">Demo workspaces show reminders in the app and never send email.</p>}
+        <fieldset><legend>When to remind me</legend><div className="filters">{[14, 7, 3, 1, 0].map((o) => <button type="button" key={o} aria-pressed={f.offsets.includes(o)} onClick={() => up({ offsets: toggle(f.offsets, o) })}>{o === 0 ? "On the day" : o === 1 ? "1 day before" : `${o} days before`}</button>)}</div></fieldset>
+        <fieldset><legend>Remind me about</legend><div className="filters">{Object.entries(DEADLINE_LABEL).map(([k, l]) => <button type="button" key={k} aria-pressed={!f.muted_types.includes(k)} onClick={() => up({ muted_types: toggle(f.muted_types, k) })}>{l}</button>)}</div></fieldset></section>
+      {owner && <section className="panel"><h2>Working hours</h2><label htmlFor="sc">Wake up and check</label><div className="row"><select id="sc" value={f.schedule} onChange={(e) => up({ schedule: e.target.value })}><option value="quarter">Every 15 minutes</option><option value="hourly">Every hour</option><option value="six_hours">Every 6 hours</option><option value="daily">Once a day</option></select>{f.schedule === "daily" && <select aria-label="At what time" value={f.schedule_hour} onChange={(e) => up({ schedule_hour: Number(e.target.value) })}>{Array.from({ length: 24 }, (_, i) => <option key={i} value={i}>{String(i).padStart(2, "0")}:00</option>)}</select>}</div>
+        <label className="check"><input type="checkbox" checked={f.schedule_paused} onChange={(e) => up({ schedule_paused: e.target.checked })} />Let the Elf sleep. No scheduled checks until I turn this off</label>
+        <p className="quiet">{data.automation ? <>{data.automation.enabled && data.automation.next ? `Next wake-up ${stamp(data.automation.next)}.` : "Scheduled wake-ups are paused."}{data.automation.last && ` Last one ${stamp(data.automation.last)}.`}</> : "The schedule runs on a Fly.io Sprite. It isn't active here."}</p></section>}
+      <section className="panel"><h2>About you</h2>{owner && <><label htmlFor="nm">Name</label><input id="nm" required maxLength={60} value={f.name} onChange={(e) => up({ name: e.target.value })} /></>}<label htmlFor="tz">Timezone</label><select id="tz" value={f.timezone} onChange={(e) => up({ timezone: e.target.value })}>{[...new Set([f.timezone, ...zones])].map((z) => <option key={z}>{z}</option>)}</select></section>
+      <div className="savebar"><button className="btn primary" disabled={busy}>Save settings</button></div>
+    </form>
+    <section className="panel"><h2>What you've told me</h2>{data.memories.length ? <ul className="plain">{data.memories.map((m: any) => <li key={m.id} className="line static"><span>{m.text}</span><button className="icon" aria-label={`Forget: ${m.text}`} title="Forget this" onClick={() => run(() => api(`/memories/${m.id}`, { method: "DELETE" }), "Forgotten.")}><Trash2 size={15} /></button></li>)}</ul> : <p className="quiet">Tell your Elf something worth remembering in a conversation, and it will be listed here.</p>}</section>
+  </>;
+}

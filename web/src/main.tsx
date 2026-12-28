@@ -1,0 +1,92 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { createRoot } from "react-dom/client";
+import { Activity as ActivityIcon, Bell, CalendarClock, Files, House, LogOut, MessageCircle, Settings as Cog, Upload } from "lucide-react";
+import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/figtree";
+import "./styles.css";
+import { api, changed, go, stamp, useApi, useLive, usePath } from "./api.ts";
+import { Elf } from "./Elf.tsx";
+import { Link, Toasts, toast, uploadFiles, useBusy } from "./ui.tsx";
+import { HomePage } from "./pages/Home.tsx";
+import { DocumentsPage } from "./pages/Documents.tsx";
+import { DocumentPage } from "./pages/Document.tsx";
+import { DeadlinesPage } from "./pages/Deadlines.tsx";
+import { AskPage } from "./pages/Ask.tsx";
+import { ActivityPage } from "./pages/Activity.tsx";
+import { SettingsPage } from "./pages/Settings.tsx";
+
+export interface Me { kind: "owner" | "demo"; name: string; timezone: string; hasDocs: boolean; freeAi: boolean }
+const NAV = [["/", "Home", House], ["/documents", "Documents", Files], ["/deadlines", "Deadlines", CalendarClock], ["/ask", "Ask your Elf", MessageCircle], ["/activity", "Activity", ActivityIcon], ["/settings", "Settings", Cog]] as const;
+const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+
+function App() {
+  const [me, setMe] = useState<Me | null | undefined>(undefined), path = usePath();
+  const load = () => api<Me>("/me").then(setMe).catch(() => setMe(null));
+  useEffect(() => { void load(); const out = () => setMe(null); window.addEventListener("elf:signedout", out); return () => window.removeEventListener("elf:signedout", out); }, []);
+  if (me === undefined) return <div className="center"><Elf mood="sleeping" /></div>;
+  if (path === "/setup") return <Setup onDone={load} />;
+  if (!me) return <Welcome onDone={load} />;
+  return <Shell me={me} path={path} onOut={() => { void api("/logout", { method: "POST" }).finally(() => { setMe(null); go("/"); }); }} />;
+}
+
+function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void }) {
+  useLive();
+  const [over, setOver] = useState(false), depth = useRef(0), input = useRef<HTMLInputElement>(null), at = "/" + (path.split("/")[1] ?? "");
+  useEffect(() => { document.title = `${NAV.find((n) => n[0] === at)?.[1] ?? "Home"} · Elf on Duty`; }, [at]);
+  const pick = () => input.current?.click();
+  const files = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
+  const page = at === "/documents" && path.split("/")[2] ? <DocumentPage key={path} id={path.split("/")[2]!} /> : at === "/documents" ? <DocumentsPage me={me} onUpload={pick} /> : at === "/deadlines" ? <DeadlinesPage /> : at === "/ask" ? <AskPage me={me} /> : at === "/activity" ? <ActivityPage /> : at === "/settings" ? <SettingsPage me={me} /> : <HomePage me={me} onUpload={pick} />;
+  return (
+    <div className="shell" onDragEnter={(e) => { if (files(e)) { depth.current++; setOver(true); } }} onDragLeave={(e) => { if (files(e) && --depth.current <= 0) { depth.current = 0; setOver(false); } }} onDragOver={(e) => { if (files(e)) e.preventDefault(); }}
+      onDrop={(e) => { if (!files(e)) return; e.preventDefault(); depth.current = 0; setOver(false); void uploadFiles([...e.dataTransfer.files]); }}>
+      <a className="skip" href="#main">Skip to content</a>
+      <input ref={input} type="file" hidden multiple accept="application/pdf,image/png,image/jpeg" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) void uploadFiles(f); }} />
+      <aside>
+        <Link to="/" className="brand"><img src="/elf.svg" alt="" width={36} height={36} /><span>Elf on Duty</span></Link>
+        <button className="btn primary wide" onClick={pick}><Upload size={17} aria-hidden />Upload documents</button>
+        <nav aria-label="Main">{NAV.map(([to, label, I]) => <Link key={to} to={to} aria-current={at === to ? "page" : undefined}><I size={19} aria-hidden /><span>{label}</span></Link>)}</nav>
+        <div className="aside-foot"><span>{me.kind === "demo" ? "Demo workspace" : me.name}</span><button className="icon" onClick={onOut} title={me.kind === "demo" ? "Leave the demo" : "Sign out"} aria-label={me.kind === "demo" ? "Leave the demo" : "Sign out"}><LogOut size={17} /></button></div>
+      </aside>
+      <div className="column">
+        {me.kind === "demo" && <p className="demo-bar"><strong>Demo workspace.</strong> Sample paperwork from fictional companies, visible only to you and removed after a few days.</p>}
+        {me.freeAi && <p className="demo-bar"><strong>Use sample papers only.</strong> Documents and questions here are read by Google Gemini's free tier. Google may use them to improve its products, and people may review them.</p>}
+        <div className="topbar"><Link to="/" className="brand small"><img src="/elf.svg" alt="" width={30} height={30} /><span>Elf on Duty</span></Link><Bells /></div>
+        <main id="main" tabIndex={-1}>{page}</main>
+      </div>
+      <button className="fab" onClick={pick} aria-label="Upload documents"><Upload size={22} /></button>
+      {over && <div className="drop"><div><Elf mood="working" size={130} /><h2>Hand it over</h2><p>PDF, PNG or JPG, up to 15 MB each</p></div></div>}
+    </div>
+  );
+}
+
+function Bells() {
+  const { data, reload } = useApi("/notifications"), [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (!open) return; const f = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpen(false); }; document.addEventListener("pointerdown", f); document.addEventListener("keydown", f); return () => { document.removeEventListener("pointerdown", f); document.removeEventListener("keydown", f); }; }, [open]);
+  const list = (data?.notifications ?? []) as any[];
+  return <div className="bells" ref={box}>
+    <button className="icon" aria-expanded={open} aria-label={`Reminders${data?.unread ? `, ${data.unread} new` : ""}`} onClick={() => { setOpen(!open); if (!open && data?.unread) void api("/notifications/read", { method: "POST" }).then(reload); }}><Bell size={20} />{data?.unread > 0 && <b key={data.unread}>{data.unread}</b>}</button>
+    {open && <div className="popover"><h3>Reminders</h3>{list.length ? <ul>{list.slice(0, 20).map((n) => <li key={n.id}><button onClick={() => { setOpen(false); go(n.document_id ? `/documents/${n.document_id}` : "/deadlines"); }}><strong>{n.subject}</strong><small>{n.channel === "email" ? ({ sent: "Emailed", pending: "Email waiting", sending: "Sending email", failed: "Email failed, will retry" } as any)[n.status] : "Shown here"} · {stamp(n.sent_at ?? n.created_at)}</small></button></li>)}</ul> : <p>No reminders yet. They'll appear here as dates get close.</p>}</div>}
+  </div>;
+}
+
+function Welcome({ onDone }: { onDone: () => void }) {
+  const [phrase, setPhrase] = useState(""), [err, setErr] = useState(""), [busy, run] = useBusy(), [login, setLogin] = useState(false);
+  const enter = async (e: FormEvent) => { e.preventDefault(); setErr(""); try { await api("/login", { body: { passphrase: phrase } }); onDone(); } catch (x) { setErr((x as Error).message); } };
+  return <div className="welcome"><div className="welcome-in">
+    <Elf size={190} mood={busy ? "working" : "on_duty"} />
+    <h1>Your paperwork takes care of itself.</h1>
+    <p className="lead">Hand your Elf a receipt, bill or warranty. It reads it, remembers it, and wakes up on its own to warn you before a date slips past.</p>
+    {login ? <form onSubmit={enter}><label htmlFor="p">Passphrase</label><input id="p" type="password" autoComplete="current-password" autoFocus required value={phrase} onChange={(e) => setPhrase(e.target.value)} aria-describedby="pe" /><p id="pe" className="field-error" role="alert">{err}</p><div className="row"><button className="btn primary">Sign in</button><button type="button" className="btn ghost" onClick={() => setLogin(false)}>Back</button></div></form>
+      : <div className="row middle"><button className="btn primary big" disabled={busy} onClick={() => run(async () => { await api("/demo", { body: { timezone } }); go("/"); onDone(); })}>{busy ? "Setting out sample paperwork" : "Try the demo"}</button><button className="btn big" onClick={() => setLogin(true)}>Owner sign in</button></div>}
+    <p className="fine">The demo gives you a private workspace with sample documents. No account needed.</p>
+  </div></div>;
+}
+
+function Setup({ onDone }: { onDone: () => void }) {
+  const [token] = useState(() => location.hash.slice(1)), [name, setName] = useState(""), [phrase, setPhrase] = useState(""), [err, setErr] = useState("");
+  const save = async (e: FormEvent) => { e.preventDefault(); setErr(""); try { await api("/setup", { body: { token, name, passphrase: phrase, timezone } }); go("/"); onDone(); toast("All set. Your Elf is on duty."); changed(); } catch (x) { setErr((x as Error).message); } };
+  return <div className="welcome"><div className="welcome-in"><Elf size={150} /><h1>Meet your Elf</h1><p className="lead">Tell it who it's working for, and choose a passphrase only you know.</p>
+    <form onSubmit={save}><label htmlFor="n">Your name</label><input id="n" required maxLength={60} autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} /><label htmlFor="s">Passphrase</label><input id="s" type="password" required minLength={10} autoComplete="new-password" value={phrase} onChange={(e) => setPhrase(e.target.value)} aria-describedby="sh" /><p id="sh" className="fine left">At least 10 characters. It can't be recovered, only replaced with a new setup link.</p><p className="field-error" role="alert">{err}</p><button className="btn primary">Start</button></form></div></div>;
+}
+
+createRoot(document.getElementById("root")!).render(<><App /><Toasts /></>);

@@ -1,0 +1,31 @@
+Unattended reminder: Box Inbox to email, 28 Dec 2026 22:00 UTC (owner workspace, app closed)
+Original output, trimmed to the lines about this test. Account IDs and email addresses removed.
+
+AGENT RUNS (owner)
+{"trigger":"schedule","status":"completed","slept_seconds":945,"started_at":"2026-12-28T22:00:02.801Z","finished_at":"2026-12-28T22:00:13.900Z","stats":"{\"collected\":1,\"read\":1,\"checked\":1,\"overdue\":0,\"soon\":1,\"noticed\":1,\"reminders\":2,\"emailed\":1}"}
+ACTIVITY (owner, since 21:39 UTC)
+2026-12-28T22:00:02.802Z wake working | Woke up for a scheduled shift after 16 minutes asleep.
+2026-12-28T22:00:04.051Z document ok | Picked up "SAMPLE headphones-receipt.pdf" from your Box inbox.
+2026-12-28T22:00:04.052Z reading working | Reading "SAMPLE headphones-receipt".
+2026-12-28T22:00:09.807Z extracted ok | Read "Tidewater Audio Order Receipt": found reference number, purchase date, product or service, amount and 6 more.
+2026-12-28T22:00:09.811Z deadline ok | Now tracking: Return window for Sonder Quiet One wireless headphones, Wed, 30 Dec 2026 (calculated).
+2026-12-28T22:00:09.813Z check ok | Checked 1 deadline: 0 overdue, 1 within a week.
+2026-12-28T22:00:09.814Z noticed attention | Noticed: The return window for your Sonder Quiet One wireless headphones closes in 2 days.
+2026-12-28T22:00:09.815Z reminder ok | Prepared a reminder for you.
+2026-12-28T22:00:11.369Z notify ok | Emailed you a reminder: The return window for your Sonder Quiet One wireless headphones closes in 2 days.
+2026-12-28T22:00:13.900Z done ok | Finished. 1 thing needs your attention.
+DOCUMENTS
+{"title":"Tidewater Audio Order Receipt","original_name":"SAMPLE headphones-receipt.pdf","source":"box","status":"ready","box_state":"stored","error":null}
+DEADLINES
+{"type":"return_window","title":"Return window for Sonder Quiet One wireless headphones","due_date":"2026-12-30","basis":"calculated"}
+REMINDERS
+{"channel":"app","offset_days":3,"status":"sent","attempts":0,"subject":"The return window for your Sonder Quiet One wireless headphones closes in 2 days","sent_at":"2026-12-28T22:00:09.815Z","error":null,"accepted_by_mail_service":0}
+{"channel":"email","offset_days":3,"status":"sent","attempts":1,"subject":"The return window for your Sonder Quiet One wireless headphones closes in 2 days","sent_at":"2026-12-28T22:00:11.369Z","error":null,"accepted_by_mail_service":1}
+SLEEPS
+{"started_at":"2026-12-28T22:00:21.430Z","ended_at":"2026-12-28T22:01:36.094Z"}
+{"started_at":"2026-12-28T21:44:17.206Z","ended_at":"2026-12-28T22:00:02.369Z"}
+{"started_at":"2026-12-28T21:39:31.003Z","ended_at":"2026-12-28T21:43:12.179Z"}
+MAILBOX
+2026-12-28T22:00:09.965Z ["sent"] The return window for your Sonder Quiet One wireless headphones closes in 2 days | attachments: SAMPLE headphones-receipt.pdf
+
+The recipient confirmed with a screenshot that the email arrived in their main inbox at 23:00 Lagos time (22:00 UTC), with the receipt attached.

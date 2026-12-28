@@ -1,0 +1,14 @@
+Box upload, read-back and Inbox pickup, 28 Dec 2026
+Original output, trimmed to the lines about this test. Account IDs and email addresses removed.
+
+upload ok; read back identical: true
+same name again kept as separate file: true
+shift 1 completed documents [{"original_name":"SAMPLE inbox test 2026-12-28T210404.pdf","source":"box","box_state":"stored","status":"queued","error":"[trimmed]"}]
+shift 2 completed documents [{"original_name":"SAMPLE inbox test 2026-12-28T210404.pdf","source":"box","box_state":"stored","status":"queued","error":"[trimmed]"}]
+[
+  'Picked up "SAMPLE inbox test 2026-12-28T210404.pdf" from your Box inbox.',
+  'Reading "SAMPLE inbox test 2026-12-28T210404".',
+  [trimmed]
+]
+move failed box answered 403: {"error":"endpoint is not supported by the Box connector"}
+inbox now [ 'SAMPLE inbox test 2026-12-28T210404.pdf' ]

@@ -1,0 +1,10 @@
+Test email accepted by AgentMail, 28 Dec 2026
+Original output, trimmed to the lines about this test. Account IDs and email addresses removed.
+
+sending from [address removed]
+accepted: true
+- [ 'sent' ] Your Elf can reach you
+- [ 'received', 'unread' ] Welcome to AgentMail, your inbox is ready
+Mon Dec 28 21:38:45 UTC 2026
+
+The recipient confirmed that the email arrived.
