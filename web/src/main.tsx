@@ -44,7 +44,7 @@ function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void })
   };
   const pick = () => saved ? demoOnly() : input.current?.click();
   const files = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
-  const page = at === "/documents" && path.split("/")[2] ? <DocumentPage key={path} id={path.split("/")[2]!} /> : at === "/documents" ? <DocumentsPage me={me} onUpload={pick} /> : at === "/deadlines" ? <DeadlinesPage /> : at === "/ask" ? <AskPage me={me} /> : at === "/activity" ? <ActivityPage /> : at === "/settings" ? <SettingsPage me={me} /> : <HomePage me={me} onUpload={pick} />;
+  const page = at === "/documents" && path.split("/")[2] ? <DocumentPage key={path} id={path.split("/")[2]!} /> : at === "/documents" ? <DocumentsPage me={me} onUpload={pick} /> : at === "/deadlines" ? <DeadlinesPage /> : at === "/ask" ? <AskPage me={me} /> : at === "/activity" ? <ActivityPage /> : at === "/settings" ? <SettingsPage me={me} onOut={onOut} /> : <HomePage me={me} onUpload={pick} />;
   return (
     <div className="shell" onDragEnter={(e) => { if (files(e)) { depth.current++; setOver(true); } }} onDragLeave={(e) => { if (files(e) && --depth.current <= 0) { depth.current = 0; setOver(false); } }} onDragOver={(e) => { if (files(e)) e.preventDefault(); }}
       onDrop={(e) => { if (!files(e)) return; e.preventDefault(); depth.current = 0; setOver(false); if (saved) demoOnly(); else void uploadFiles([...e.dataTransfer.files]); }}>

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ExternalLink, Trash2 } from "lucide-react";
+import { ExternalLink, LogOut, RotateCcw, Trash2 } from "lucide-react";
 import type { Me } from "../main.tsx";
 import { api, DEADLINE_LABEL, stamp, useApi } from "../api.ts";
 import { Loading, useBusy } from "../ui.tsx";
@@ -8,7 +8,7 @@ const CONNECT: Record<string, [string, string]> = { gemini: ["Google Gemini", "R
 const STATE: Record<string, string> = { connected: "Connected", restricted: "Connected, but this Sprite isn't allowed to use it", available: "Not connected", unavailable: "Only available on a Sprite" };
 const zones: string[] = (Intl as any).supportedValuesOf?.("timeZone") ?? [];
 
-export function SettingsPage({ me }: { me: Me }) {
+export function SettingsPage({ me, onOut }: { me: Me; onOut: () => void }) {
   const [fresh, setFresh] = useState(0), { data, error, reload } = useApi(`/settings${fresh ? "?fresh=1" : ""}`), [f, setF] = useState<any>(null), [busy, run] = useBusy();
   useEffect(() => { if (data && !f) setF(data); }, [data]);
   useEffect(() => { const again = () => { if (!document.hidden) { setFresh(1); void reload(); } }; window.addEventListener("focus", again); return () => window.removeEventListener("focus", again); }, [reload]);
@@ -30,5 +30,8 @@ export function SettingsPage({ me }: { me: Me }) {
       <div className="savebar"><button className="btn primary" disabled={busy}>Save settings</button></div>
     </form>
     <section className="panel"><h2>What you've told me</h2>{data.memories.length ? <ul className="plain">{data.memories.map((m: any) => <li key={m.id} className="line static"><span>{m.text}</span><button className="icon" aria-label={`Forget: ${m.text}`} title="Forget this" onClick={() => run(() => api(`/memories/${m.id}`, { method: "DELETE" }), "Forgotten.")}><Trash2 size={15} /></button></li>)}</ul> : <p className="quiet">Tell your Elf something worth remembering in a conversation, and it will be listed here.</p>}</section>
+    {me.kind === "demo"
+      ? <section className="panel" data-demo-ok><h2>Start over</h2><p className="quiet">Opens a fresh demo with the original sample papers.</p><button type="button" className="btn" disabled={busy} onClick={() => run(async () => { await api("/demo", { body: { timezone: me.timezone } }); location.assign("/"); })}><RotateCcw size={16} aria-hidden />Start the demo again</button></section>
+      : <section className="panel"><h2>This device</h2><p className="quiet">You'll need your passphrase to sign in again.</p><button type="button" className="btn" onClick={onOut}><LogOut size={16} aria-hidden />Sign out</button></section>}
   </>;
 }
