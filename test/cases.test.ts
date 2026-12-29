@@ -99,6 +99,25 @@ test("a promised refund isn't counted until the person confirms it", () => {
   keepWaiting(owner, id); assert.deepEqual(wonBack(owner.id), []);
   settleCase(owner, id, { outcome: "declined", amount: "229.00", currency: "GBP" }); assert.deepEqual(wonBack(owner.id), []); assert.equal(mustCase(owner, id).status, "closed");
 });
+test("a promised date is tracked, survives a thank you, and is asked about once it passes", async () => {
+  const start = only(), pay = addDays(day, 6), quote = `refund GBP 229.00 by ${nice(pay)}`, promise = () => get<any>("SELECT * FROM deadlines WHERE id=?", only().promise_id);
+  run("UPDATE cases SET status='waiting', deadline_id=NULL, outcome=NULL, amount=NULL WHERE id=?", start.id);
+  reading = () => ({ ...blank, verdict: "accepted", summary: "They'll refund you.", they_answer_by: { date: pay, quote }, offer: { amount: "229.00", currency: "GBP" } });
+  arrive("<in4b@auralis.example>", `We will ${quote}.`); await wake(); await wake();
+  assert.equal(promise().title, "GBP 229.00 from Auralis"); assert.equal(promise().due_date, pay); assert.equal(promise().basis, "stated"); assert.equal(all("SELECT 1 FROM deadlines WHERE title LIKE 'GBP 229.00%'").length, 1); assert.deepEqual(wonBack(owner.id), []);
+  assert.equal(out.filter((o) => o.body.subject?.startsWith("Good news") && /I'm tracking/.test(o.body.text)).length, 1);
+  const thanks = newId(); run("INSERT INTO actions(id,user_id,kind,status,to_email,subject,body,document_ids,case_id,created_at,updated_at) VALUES (?,?,'case_reply','awaiting_approval','claims@auralis.example','Re: Claim AB14','Thank you.','[]',?,?,?)", thanks, owner.id, start.id, now(), now()); await approve(thanks);
+  assert.equal(promise().status, "open"); assert.equal(only().next_check, addDays(pay, 1), "nobody is chased before the promised date");
+  run("UPDATE deadlines SET due_date=? WHERE id=?", addDays(day, -1), promise().id); run("UPDATE case_events SET at=? WHERE case_id=? AND kind='sent'", addDays(day, -3) + "T09:00:00.000Z", start.id); run("UPDATE cases SET next_check=? WHERE id=?", day, start.id);
+  await wake(); await wake(); assert.equal(only().status, "your_turn"); assert.equal(openDraft(start.id), undefined, "it asks, and doesn't claim the money is missing");
+  assert.equal(out.filter((o) => /GBP 229\.00 from Auralis was due/.test(o.body.text)).length, 1, "one overdue reminder");
+  settleCase(owner, start.id, { outcome: "refunded", amount: "229.00", currency: "GBP" }); assert.equal(promise().status, "completed"); keepWaiting(owner, start.id); settleCase(owner, start.id, { outcome: "declined" });
+});
+test("only an agreement with a printed date is a promise", () => {
+  const p = (verdict: string, text: string, quote: string, date = "2027-01-08") => checkReading({ ...blank, verdict, they_answer_by: { date, quote } } as any, text, "2026-12-29", "2026-12-29").promise;
+  assert.equal(p("accepted", "We will refund by 8 January.", "by 8 January")!.certain, true); assert.equal(p("accepted", "We will refund by Friday.", "by Friday", "2027-01-01")!.certain, false);
+  assert.equal(p("accepted", "We will refund soon.", "by 8 January"), null); assert.equal(p("acknowledged", "We will answer by 8 January.", "by 8 January"), null);
+});
 test("mail that fits no case is mentioned, never acted on", async () => {
   await approve(claim("help@other.example")); const p = prompts.length; arrive("<in5@x.example>", "Hello", { thread_id: "T9", from: "spam@x.example" }); await wake(); await wake();
   assert.equal(prompts.length, p); assert.equal(all("SELECT 1 FROM activity WHERE message LIKE '%match to a case%'").length, 1);
@@ -122,6 +141,7 @@ test("reminders grow firmer and never claim cover that had ended", () => {
 test("the demo's sample case is marked as a simulation and never worked on", async () => {
   const v = await createDemo("UTC"), [c] = casesOf(v); assert.equal(c!.simulated, true); assert.equal(c!.day, 10);
   const sentBefore = out.length; await shift(v.id, "schedule", 7200, null); assert.equal(out.length, sentBefore); assert.throws(() => settleCase(v, c!.id, { outcome: "refunded", amount: "649", currency: "GBP" }), /only for looking/); assert.deepEqual(wonBack(v.id).map((w) => ({ ...w })), [{ currency: "GBP", total: 12 }]); assert.deepEqual(wonBack(owner.id), [], "sample money never reaches a real total");
+  const owed = casesOf(v)[1]!; assert.equal(owed.promise!.title, "GBP 95.00 from Marlow"); assert.equal(owed.simulated, true);
   assert.equal(casesOf(v).at(-1)!.day, 4, "a closed case stops counting days");
   assert.throws(() => mustCase(owner, c!.id), /can't find/);
 });

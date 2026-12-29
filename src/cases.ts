@@ -3,7 +3,7 @@ import { log } from "./activity.ts";
 import { addDays, daysBetween, formatDate, today } from "./dates.ts";
 import { fieldsOf } from "./deadlines.ts";
 import { AiError } from "./ai/client.ts";
-import { checkReading, readReply, writeReply, type CaseFacts, type CleanReading, type Verdict } from "./ai/reply.ts";
+import { checkReading, readReply, writeReply, type CaseFacts, type CleanDate, type CleanReading, type Verdict } from "./ai/reply.ts";
 import { getMail, listMail, mailReady, type Incoming } from "./connectors/agentmail.ts";
 import { UserError } from "./storage.ts";
 import type { Action, Deadline, Doc, Prefs, User } from "./types.ts";
@@ -11,7 +11,7 @@ import type { Action, Deadline, Doc, Prefs, User } from "./types.ts";
 /** A case follows one email to a company until the person says it's settled. Everything it writes waits for approval. */
 export interface Case {
   id: string; user_id: string; title: string; kind: string; company: string; email: string; status: "waiting" | "your_turn" | "settled" | "closed";
-  thread_id: string | null; document_ids: string; deadline_id: string | null; started_at: string; next_check: string | null; follow_ups: number;
+  thread_id: string | null; document_ids: string; deadline_id: string | null; promise_id: string | null; started_at: string; next_check: string | null; follow_ups: number;
   offer_amount: string | null; offer_currency: string | null; outcome: string | null; amount: string | null; currency: string | null; simulated: number; updated_at: string;
 }
 export interface CaseEvent {
@@ -36,6 +36,21 @@ export const eventsOf = (id: string) => all<CaseEvent>("SELECT * FROM case_event
 export const openDraft = (id: string) => get<Action>("SELECT * FROM actions WHERE case_id=? AND status IN ('awaiting_approval','failed','sending','unknown') ORDER BY created_at DESC LIMIT 1", id);
 const known = (d: Doc, key: "product" | "merchant" | "serial_number" | "reference_number" | "warranty_expiry" | "return_deadline" | "contact_email") => { const f = fieldsOf(d.id)[key]; return f?.value && f.status !== "uncertain" ? f.value : null; };
 
+/** What a company agreed to do by a date, such as pay a refund. It stays open until the person says it happened. */
+const promiseOf = (c: Pick<Case, "promise_id">) => c.promise_id ? get<Deadline>("SELECT * FROM deadlines WHERE id=? AND status='open'", c.promise_id) : undefined;
+/** While a promised date is ahead there's nothing to chase, so the next look is the day after it. */
+const nextCheck = (user: User, c: Pick<Case, "promise_id">) => { const day = today(user.timezone), p = promiseOf(c); return p && p.due_date >= day ? addDays(p.due_date, 1) : addDays(day, FOLLOW_UP_DAYS); };
+export function trackPromise(user: User, c: Case, p: CleanDate, offer: CleanReading["offer"]) {
+  const id = newId(), title = `${offer ? `${offer.currency} ${offer.amount} from ${c.company}` : `What ${c.company} promised`}`;
+  tx(() => {
+    if (c.promise_id) run("DELETE FROM deadlines WHERE id=? AND status='open'", c.promise_id);
+    run("INSERT INTO deadlines(id,user_id,document_id,type,title,due_date,basis,explanation,needs_confirmation,created_at,updated_at) VALUES (?,?,NULL,'custom',?,?,?,?,?,?,?)",
+      id, user.id, title, p.date, p.certain ? "stated" : "calculated", `Their email says "${p.quote}". Once it has arrived, close the case. If it hasn't, write to them from the case.`, p.certain ? 0 : 1, now(), now());
+    set(c.id, { promise_id: id });
+    log(user.id, "deadline", `Now tracking: ${title}, ${formatDate(p.date)}.`, { deadlineId: id, status: p.certain ? "ok" : "attention" });
+  });
+}
+
 /* ---------- Sending ---------- */
 
 /** Called only after an email the person approved has gone out. Opens a case, or moves the existing one on. */
@@ -53,7 +68,7 @@ export function recordSent(user: User, a: Action, sent: { id: string | null; thr
     } else {
       const c = get<Case>("SELECT * FROM cases WHERE id=?", id)!;
       if (c.deadline_id) run("UPDATE deadlines SET status='completed', completed_at=?, updated_at=? WHERE id=? AND status='open'", now(), now(), c.deadline_id);
-      set(id, { status: "waiting", next_check: addDays(day, FOLLOW_UP_DAYS), thread_id: sent.thread ?? c.thread_id, follow_ups: a.kind === "follow_up" ? c.follow_ups + 1 : 0 });
+      set(id, { status: "waiting", next_check: nextCheck(user, c), thread_id: sent.thread ?? c.thread_id, follow_ups: a.kind === "follow_up" ? c.follow_ups + 1 : 0 });
     }
     run("INSERT INTO case_events(id,case_id,kind,message_id,address,subject,body,state,at) VALUES (?,?,'sent',?,?,?,?,'done',?)", newId(), id, sent.id, a.to_email, a.subject, a.body, now());
   });
@@ -146,12 +161,15 @@ function apply(user: User, c: Case, e: CaseEvent, r: CleanReading) {
       run("INSERT INTO deadlines(id,user_id,document_id,type,title,due_date,basis,explanation,needs_confirmation,created_at,updated_at) VALUES (?,?,NULL,'custom',?,?,?,?,?,?,?)", deadline, user.id, title, r.replyBy.date, r.replyBy.certain ? "stated" : "calculated", why, r.replyBy.certain ? 0 : 1, now(), now());
       log(user.id, "deadline", `Now tracking: ${title}, ${formatDate(r.replyBy.date)}.`, { deadlineId: deadline, status: r.replyBy.certain ? "ok" : "attention" });
     }
+    if (r.promise) trackPromise(user, c, r.promise, r.offer);
+    // A refusal ends whatever they had promised.
+    else if (r.verdict === "rejected" && c.promise_id) run("UPDATE deadlines SET status='dismissed', updated_at=? WHERE id=? AND status='open'", now(), c.promise_id);
     set(c.id, { status: waiting ? "waiting" : "your_turn", deadline_id: deadline, offer_amount: r.offer?.amount ?? c.offer_amount, offer_currency: r.offer?.currency ?? c.offer_currency,
-      next_check: waiting ? (r.theirDate && r.theirDate >= addDays(day, FOLLOW_UP_DAYS) ? addDays(r.theirDate, 1) : addDays(day, FOLLOW_UP_DAYS)) : null });
+      next_check: waiting ? (r.theirDate && r.theirDate >= addDays(day, FOLLOW_UP_DAYS) ? addDays(r.theirDate, 1) : nextCheck(user, c)) : null });
     log(user.id, "reply", `${HEADLINE[r.verdict](c.company)}. ${r.summary}`, { status: waiting ? "ok" : "attention" });
     // Answers go to the address the person chose, unless the same company wrote from another one that takes replies.
     if (r.draft && !waiting) draft(user, c, "case_reply", r.draft, e.known_sender && !/no-?_?reply/i.test(e.address) ? e.address : c.email, answering(c.id));
-    tell(user, `case:${e.id}`, HEADLINE[r.verdict](c.company), `${r.summary}${r.replyBy ? ` They want this by ${formatDate(r.replyBy.date)}${r.replyBy.certain ? "" : ", if I've understood the date correctly"}.` : ""}${r.draft && !waiting ? " I've drafted an answer for you to check." : ""}${e.known_sender ? "" : ` Careful: it came from ${e.address}, not the address you wrote to.`} Their message: ${e.body.slice(0, 1500)}`);
+    tell(user, `case:${e.id}`, HEADLINE[r.verdict](c.company), `${r.summary}${r.replyBy ? ` They want this by ${formatDate(r.replyBy.date)}${r.replyBy.certain ? "" : ", if I've understood the date correctly"}.` : ""}${r.promise ? ` I'm tracking ${formatDate(r.promise.date)}${r.promise.certain ? "" : " (please check I understood the date)"}, so I can remind you to check it arrived.` : ""}${r.draft && !waiting ? " I've drafted an answer for you to check." : ""}${e.known_sender ? "" : ` Careful: it came from ${e.address}, not the address you wrote to.`} Their message: ${e.body.slice(0, 1500)}`);
   });
 }
 
@@ -191,6 +209,13 @@ function chase(user: User): number {
   let n = 0;
   for (const c of all<Case>("SELECT * FROM cases WHERE user_id=? AND simulated=0 AND status='waiting' AND next_check <= ?", user.id, day)) {
     if (openDraft(c.id)) continue;
+    // The date they promised has passed. Only the person knows whether it arrived, so ask instead of chasing. The overdue reminder covers the email.
+    const promised = promiseOf(c), wrote = eventsOf(c.id).filter((e) => e.kind === "sent").at(-1);
+    if (promised && !(wrote && today(user.timezone, new Date(wrote.at)) > promised.due_date)) {
+      set(c.id, { status: "your_turn", next_check: null });
+      log(user.id, "case", `${c.company} promised this by ${formatDate(promised.due_date)}. Has it arrived?`, { status: "attention", deadlineId: promised.id });
+      continue;
+    }
     if (c.follow_ups >= MAX_FOLLOW_UPS) { set(c.id, { status: "your_turn", next_check: null }); log(user.id, "case", `${c.company} hasn't answered ${MAX_FOLLOW_UPS} reminders. It may be time to try another way, such as phoning them.`, { status: "attention" }); continue; }
     const docs = docsOf(user.id, c.document_ids), first = (k: Parameters<typeof known>[1]) => docs.map((d) => known(d, k)).find(Boolean) ?? null;
     const returnBy = docs.map((d) => get<Deadline>("SELECT * FROM deadlines WHERE document_id=? AND type='return_window' AND needs_confirmation=0", d.id)?.due_date).find(Boolean) ?? null;
@@ -227,21 +252,23 @@ export function settleCase(user: User, id: string, b: { outcome: (typeof OUTCOME
   tx(() => {
     set(id, { status: lost ? "closed" : "settled", outcome: b.outcome, next_check: null, ...money });
     run("UPDATE actions SET status='cancelled', updated_at=? WHERE case_id=? AND status IN ('awaiting_approval','failed')", now(), id);
-    if (c.deadline_id) run("UPDATE deadlines SET status='completed', completed_at=?, updated_at=? WHERE id=? AND status='open'", now(), now(), c.deadline_id);
+    for (const d of [c.deadline_id, c.promise_id]) if (d) run("UPDATE deadlines SET status='completed', completed_at=?, updated_at=? WHERE id=? AND status='open'", now(), now(), d);
     log(user.id, "case", `You closed the case with ${c.company}${money.amount ? `, with ${money.currency} ${money.amount} back` : ""}.`);
   });
 }
 export function keepWaiting(user: User, id: string) {
   const c = mustCase(user, id); mine(c);
   tx(() => {
-    set(id, { status: "waiting", outcome: null, amount: null, currency: null, follow_ups: c.status === "your_turn" ? c.follow_ups : 0, next_check: addDays(today(user.timezone), FOLLOW_UP_DAYS) });
-    log(user.id, "case", `Waiting for ${c.company}. I'll draft a reminder if they're quiet for ${FOLLOW_UP_DAYS} days.`);
+    set(id, { status: "waiting", outcome: null, amount: null, currency: null, follow_ups: c.status === "your_turn" ? c.follow_ups : 0, next_check: nextCheck(user, c) });
+    const p = promiseOf(c);
+    log(user.id, "case", p && p.due_date >= today(user.timezone) ? `Waiting for ${c.company}. I'll ask you after ${formatDate(p.due_date)} whether it arrived.` : `Waiting for ${c.company}. I'll draft a reminder if they're quiet for ${FOLLOW_UP_DAYS} days.`);
   });
 }
-export function confirmCaseDate(user: User, id: string, date: string) {
-  const c = mustCase(user, id); mine(c);
-  if (!c.deadline_id || !run("UPDATE deadlines SET due_date=?, basis='confirmed', needs_confirmation=0, updated_at=? WHERE id=? AND user_id=?", date, now(), c.deadline_id, user.id)) throw new UserError("This case has no date to confirm.", 404);
-  log(user.id, "corrected", `You confirmed the date for ${c.company}: ${formatDate(date)}.`, { deadlineId: c.deadline_id });
+export function confirmCaseDate(user: User, id: string, date: string, promise = false) {
+  const c = mustCase(user, id), which = promise ? c.promise_id : c.deadline_id; mine(c);
+  if (!which || !run("UPDATE deadlines SET due_date=?, basis='confirmed', needs_confirmation=0, updated_at=? WHERE id=? AND user_id=?", date, now(), which, user.id)) throw new UserError("This case has no date to confirm.", 404);
+  if (promise && c.status === "waiting") set(id, { next_check: nextCheck(user, c) });
+  log(user.id, "corrected", `You confirmed the date for ${c.company}: ${formatDate(date)}.`, { deadlineId: which });
 }
 export async function draftForCase(user: User, id: string, say: string) {
   const c = mustCase(user, id); mine(c);
@@ -252,11 +279,11 @@ export async function draftForCase(user: User, id: string, say: string) {
 }
 
 export function caseView(user: User, c: Case, full = false) {
-  const day = today(user.timezone), local = (at: string) => today(user.timezone, new Date(at)), ev = eventsOf(c.id), last = ev.filter((e) => e.kind === "reply").at(-1), d = c.deadline_id ? get<Deadline>("SELECT * FROM deadlines WHERE id=? AND status='open'", c.deadline_id) : undefined;
+  const day = today(user.timezone), local = (at: string) => today(user.timezone, new Date(at)), ev = eventsOf(c.id), last = ev.filter((e) => e.kind === "reply").at(-1), d = c.deadline_id ? get<Deadline>("SELECT * FROM deadlines WHERE id=? AND status='open'", c.deadline_id) : undefined, p = promiseOf(c);
   return {
     id: c.id, title: c.title, company: c.company, email: c.email, status: c.status, simulated: !!c.simulated, started: local(c.started_at), day: daysBetween(local(c.started_at), c.status === "settled" || c.status === "closed" ? local(c.updated_at) : day) + 1, next_check: c.next_check, follow_ups: c.follow_ups,
     offer: c.offer_amount ? { amount: c.offer_amount, currency: c.offer_currency } : null, outcome: c.outcome, amount: c.amount, currency: c.currency, latest: last?.summary ?? null, unread: !!last && last.state !== "done", drafted: !!openDraft(c.id),
-    deadline: d ? { ...d, days: daysBetween(day, d.due_date) } : null,
+    deadline: d ? { ...d, days: daysBetween(day, d.due_date) } : null, promise: p ? { ...p, days: daysBetween(day, p.due_date) } : null,
     ...(full ? { events: ev.map((e) => ({ ...e, asks: JSON.parse(e.asks), attachments: JSON.parse(e.attachments), known_sender: !!e.known_sender })), draft: openDraft(c.id) ?? null, documents: docsOf(user.id, c.document_ids).map((x) => ({ id: x.id, title: x.title, doc_type: x.doc_type })) } : {}),
   };
 }

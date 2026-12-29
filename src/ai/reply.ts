@@ -12,7 +12,7 @@ const Reading = z.object({
   summary: z.string().describe("One or two short plain sentences to the person: what the company said and what it means for them"),
   asks: z.array(z.string()).describe("Each thing the company wants from the person, a few words each, e.g. 'a photo of the fault'. Empty if nothing"),
   reply_by: z.object({ date: z.string().describe("YYYY-MM-DD"), quote: z.string().describe("The exact words in the email that give this deadline") }).nullable().describe("The date by which the person must act, only if the email gives one"),
-  they_answer_by: z.object({ date: z.string(), quote: z.string() }).nullable().describe("The date by which the company says it will answer or act, only if the email gives one"),
+  they_answer_by: z.object({ date: z.string(), quote: z.string() }).nullable().describe("The date by which the company says it will answer, pay a refund, deliver or act, only if the email gives one"),
   offer: z.object({ amount: z.string().describe("Digits with a decimal point only"), currency: z.string().describe("ISO 4217 code") }).nullable().describe("Money the company says it will pay or refund. Null if none is stated"),
   draft: z.string().nullable().describe("A reply for the person to review. Null when no answer is needed"),
 });
@@ -39,7 +39,7 @@ export async function writeReply(user: User, facts: CaseFacts, say: string): Pro
 }
 
 export interface CleanDate { date: string; certain: boolean; quote: string }
-export interface CleanReading { verdict: Verdict; summary: string; asks: string[]; replyBy: CleanDate | null; theirDate: string | null; offer: { amount: string; currency: string } | null; draft: string | null }
+export interface CleanReading { verdict: Verdict; summary: string; asks: string[]; replyBy: CleanDate | null; theirDate: string | null; promise: CleanDate | null; offer: { amount: string; currency: string } | null; draft: string | null }
 const squash = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 
 /** Code has the last word: a date or amount only counts if the email itself supports it. */
@@ -59,6 +59,7 @@ export function checkReading(raw: RawReading, text: string, sent: string, today:
   return {
     verdict: raw.verdict, summary: raw.summary.trim().slice(0, 500), asks: raw.asks.map((a) => a.trim().slice(0, 140)).filter(Boolean).slice(0, 6),
     replyBy: date(raw.reply_by), theirDate: theirs && theirs.date >= today ? (theirs.date > addDays(today, 60) ? addDays(today, 60) : theirs.date) : null,
+    promise: raw.verdict === "accepted" ? theirs : null,
     offer: amount ? { amount: raw.offer!.amount, currency: raw.offer!.currency.toUpperCase() } : null, draft: raw.draft?.trim().slice(0, 6000) || null,
   };
 }

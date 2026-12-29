@@ -157,6 +157,7 @@ const MIGRATIONS = [
   );
   `,
   `ALTER TABLE preferences ADD COLUMN schedule_minute INTEGER NOT NULL DEFAULT 0;`,
+  `ALTER TABLE cases ADD COLUMN promise_id TEXT REFERENCES deadlines(id) ON DELETE SET NULL;`,
 ];
 
 let instance: DatabaseSync | null = null;

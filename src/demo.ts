@@ -60,8 +60,14 @@ function sampleCase(user: User, docs: Doc[]) {
   const past = (kind: string, body: string, when: string, verdict: string | null = null, summary: string | null = null) => run("INSERT INTO case_events(id,case_id,kind,address,subject,body,state,verdict,summary,at) VALUES (?,?,?,?,?,?,'done',?,?,?)", newId(), done, kind, billing, kind === "sent" ? query : `Re: ${query}`, body, verdict, summary, when);
   past("sent", "Hello,\n\nMy bill for account LE-4471-0926 was paid on time, but a GBP 12.00 late charge was added. Please could you remove it?\n\nKind regards,\nSam Sample", at(24, "09:20"));
   past("reply", "Hello,\n\nYou're right, and we're sorry. We have refunded the GBP 12.00 late charge to your bank account.\n\nLumen Energy", at(22, "11:05"), "accepted", "Lumen agreed the late charge was a mistake and refunded GBP 12.00.");
+  const plan = by("streaming-subscription.pdf"), owed = newId(), pay = newId(), help = "help@marlow.example", twice = "Charged twice for Marlow Annual", pays = addDays(day, 9), words = `refund the second GBP 95.00 payment by ${nice(pays)}`;
+  run("INSERT INTO deadlines(id,user_id,document_id,type,title,due_date,basis,explanation,created_at,updated_at) VALUES (?,?,NULL,'custom','GBP 95.00 from Marlow',?,'stated',?,?,?)", pay, user.id, pays, `Sample case. Their email says "${words}". Once it has arrived, close the case. If it hasn't, write to them from the case.`, now(), now());
+  run("INSERT INTO cases(id,user_id,title,kind,company,email,status,document_ids,promise_id,started_at,next_check,offer_amount,offer_currency,simulated,updated_at) VALUES (?,?,'Bill query: Marlow charged twice','bill_query','Marlow',?,'waiting',?,?,?,?,'95.00','GBP',1,?)", owed, user.id, help, JSON.stringify([plan.id]), pay, at(3, "11:30"), addDays(pays, 1), now());
+  const marlow = (kind: string, body: string, when: string, verdict: string | null = null, summary: string | null = null) => run("INSERT INTO case_events(id,case_id,kind,address,subject,body,state,verdict,summary,at) VALUES (?,?,?,?,?,?,'done',?,?,?)", newId(), owed, kind, help, kind === "sent" ? twice : `Re: ${twice}`, body, verdict, summary, when);
+  marlow("sent", "Hello,\n\nI was charged GBP 95.00 twice for my Marlow Annual plan. Please could you refund the second payment?\n\nKind regards,\nSam Sample", at(3, "11:30"));
+  marlow("reply", `Hello,\n\nSorry about that. We will ${words}.\n\nMarlow Media`, at(1, "09:45"), "accepted", `Marlow agreed you were charged twice and will refund GBP 95.00 by ${nice(pays)}.`);
   run("INSERT INTO memories(id,user_id,text,created_at) VALUES (?,?,?,?)", newId(), user.id, "Sample: weekday mornings suit me best for deliveries and repairs.", now());
-  log(user.id, "case", "Added two sample cases, with Halcyon Home and Lumen Energy. They're simulations: no emails were sent or received.");
+  log(user.id, "case", "Added three sample cases, with Halcyon Home, Marlow and Lumen Energy. They're simulations: no emails were sent or received.");
 }
 
 export function cleanUpDemos() {

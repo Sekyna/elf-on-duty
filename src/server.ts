@@ -294,7 +294,7 @@ api.get("/cases/:id", (c) => c.json(caseView(c.get("user"), mustCase(c.get("user
 const caseDone = (c: Context<Env>) => { review(c.get("user")); return c.json({ ok: true }); };
 api.post("/cases/:id/settle", async (c) => { settleCase(c.get("user"), c.req.param("id"), await body(c, z.object({ outcome: z.enum(OUTCOMES), amount: z.string().regex(/^\d{1,9}(\.\d{1,2})?$/).refine((n) => Number(n) > 0).optional(), currency: z.string().regex(/^[A-Za-z]{3}$/).optional() }))); return caseDone(c); });
 api.post("/cases/:id/wait", (c) => { keepWaiting(c.get("user"), c.req.param("id")); return caseDone(c); });
-api.post("/cases/:id/date", async (c) => { confirmCaseDate(c.get("user"), c.req.param("id"), (await body(c, z.object({ date: z.string().refine(isDate) }))).date); return caseDone(c); });
+api.post("/cases/:id/date", async (c) => { const b = await body(c, z.object({ date: z.string().refine(isDate), promise: z.boolean().optional() })); confirmCaseDate(c.get("user"), c.req.param("id"), b.date, b.promise); return caseDone(c); });
 api.post("/cases/:id/draft", async (c) => { await draftForCase(c.get("user"), c.req.param("id"), (await body(c, z.object({ say: z.string().trim().min(1).max(1500) }))).say); return caseDone(c); });
 
 /* ---------- Drafts ---------- */

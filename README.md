@@ -14,7 +14,7 @@ Hand your Elf a receipt, bill, warranty or subscription. It reads the document, 
 - **Wakes itself** with a Sprites Automation, checks every deadline, and records what it did.
 - **Answers questions** from your documents, with references.
 - **Drafts** return requests and warranty claims. Nothing is sent to a company until you approve it, and it never makes payments.
-- **Follows the case.** After you approve an email to a company, it checks for a reply every time it wakes. It tells you what the reply means, tracks any date in it and drafts your answer. If the company stays quiet for five days, it drafts a reminder. Follow-ups need your approval too, and only money you confirm counts as recovered.
+- **Follows the case.** After you approve an email to a company, it checks for a reply every time it wakes. It tells you what the reply means, tracks any date in it and drafts your answer. If they promise something by a date, such as a refund, it tracks that too and reminds you to check it arrived. If the company stays quiet for five days, it drafts a reminder. Follow-ups need your approval too, and only money you confirm counts as recovered.
 
 ## How it works
 
@@ -120,7 +120,7 @@ Run on the live Sprite on 28 and 29 December 2026 (times in UTC), using fictiona
 
 Sleep is measured to within about 5 seconds.
 
-**Automated tests:** 83 pass (`npm test`). They use stand-ins for the AI and the connectors.
+**Automated tests:** 85 pass (`npm test`). They use stand-ins for the AI and the connectors.
 
 **Not tested yet:** real photos of paper documents, a follow-up after five quiet days, and confirming a recovery email or resetting the password by real email. The cases in the public demo are labelled simulations.
 
