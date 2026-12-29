@@ -84,14 +84,16 @@ function Bells() {
 }
 
 function Welcome({ onDone }: { onDone: () => void }) {
-  const [busy, run] = useBusy(), [login, setLogin] = useState(false);
+  const [busy, run] = useBusy(), [login, setLogin] = useState(false), [join, setJoin] = useState(false);
+  const demo = () => run(async () => { await api("/demo", { body: { timezone } }); go("/"); onDone(); });
   return <div className="welcome"><div className="welcome-in">
     <Elf size={190} mood={busy ? "working" : "on_duty"} />
     <h1>Your paperwork takes care of itself.</h1>
     <p className="lead">Hand your Elf a receipt, bill or warranty. It reads it, remembers it, and wakes up on its own to warn you before a date slips past.</p>
     {login ? <SignIn onDone={onDone} onBack={() => setLogin(false)} />
-      : <div className="row middle"><button className="btn primary big" disabled={busy} onClick={() => run(async () => { await api("/demo", { body: { timezone } }); go("/"); onDone(); })}>{busy ? "Setting out sample paperwork" : "Try the demo"}</button><button className="btn big" onClick={() => setLogin(true)}>Owner sign in</button></div>}
+      : <div className="row middle enter"><button className="btn primary big" disabled={busy} onClick={demo}>{busy ? "Setting out sample paperwork" : "Try the demo"}</button><button className="btn big" onClick={() => setLogin(true)}>Sign in</button><button className="btn big" onClick={() => setJoin(true)}>Sign up</button></div>}
     <p className="fine">The demo gives you a private workspace with sample documents. No account needed.</p>
+    {join && <Dialog title="Sign-ups aren't open yet" onClose={() => setJoin(false)}><p>For now, only the owner has an account. You can look around with sample paperwork in the demo, without signing up.</p><div className="row end"><button className="btn primary" disabled={busy} onClick={() => { setJoin(false); void demo(); }}>Try the demo</button></div></Dialog>}
   </div></div>;
 }
 
