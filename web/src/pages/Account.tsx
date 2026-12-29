@@ -32,14 +32,14 @@ export function ConfirmPage() {
 }
 
 interface Account { username: string | null; recovery_email: string | null; pending: string | null }
-export function AccountPanel({ account: a, reload }: { account: Account; reload: () => void }) {
+export function AccountPanel({ account: a, demo, reload }: { account: Account; demo: boolean; reload: () => void }) {
   const [user, setUser] = useState(a.username ?? ""), [mail, setMail] = useState(a.recovery_email ?? a.pending ?? ""), [fresh, setFresh] = useState(""), [current, setCurrent] = useState(""), [busy, run] = useBusy();
   const save = async (e: FormEvent) => {
     e.preventDefault(); let confirm = false;
     if (await run(async () => { confirm = (await api("/account", { method: "PUT", body: { current, username: user, recovery_email: mail.trim(), ...(fresh ? { password: fresh } : {}) } })).confirm; })) { setCurrent(""); setFresh(""); reload(); toast(confirm ? "Saved. Open the link I just emailed you to confirm that address." : "Account saved."); }
   };
   return <form className="panel" onSubmit={save}><h2>Your account</h2>
-    {!a.username && <p className="notice">Pick a username. Until you do, your password alone signs you in.</p>}
+    {!a.username && !demo && <p className="notice">Pick a username. Until you do, your password alone signs you in.</p>}
     <label htmlFor="au">Username</label><input id="au" required autoComplete="username" {...USERNAME} value={user} onChange={(e) => setUser(e.target.value)} />
     <label htmlFor="ar">Recovery email</label><input id="ar" type="email" maxLength={200} autoComplete="email" value={mail} onChange={(e) => setMail(e.target.value)} aria-describedby="ah" />
     <p id="ah" className="quiet">{a.pending ? `Waiting for you to confirm ${a.pending}. Save again to get a new link.` : a.recovery_email ? "Confirmed. Reset links go here if you forget your password." : "Add one so you can get back in if you forget your password."}</p>
