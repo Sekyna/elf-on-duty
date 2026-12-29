@@ -6,6 +6,26 @@ Hand your Elf a receipt, bill, warranty or subscription. It reads the document, 
 
 **Try it:** https://use-elf-on-duty.fly.dev (choose **Try the demo**, no account needed)
 
+> **It woke by itself, read a company's reply and emailed its owner about a GBP 229.00 refund, in 11 seconds.** That was on the live Sprite, on its schedule, with real email. The receipt was fictional and the owner played the company. [See the log](docs/evidence/13-unattended-reply.txt)
+
+![Home in the demo: an energy bill is due tomorrow, and three cases with companies are being followed](docs/images/home.png)
+
+## Try it in 60 seconds
+
+1. Open the [app](https://use-elf-on-duty.fly.dev) and choose **Try the demo**.
+2. On **Home**, choose **Hand over the receipt**. The Elf opens its reading of a sample laptop receipt.
+3. Back on **Home**, choose **Hand over the warranty**. It matches the two and starts watching the expiry date.
+4. In **Ask your Elf**, pick **"What should I know about my laptop?"** and follow the references. Then pick the warranty claim question: the draft waits for approval.
+5. Open **On the case** from **Home** to see how it follows a refund a company has promised.
+
+To see it work alone, close the browser and come back after the next hourly check. **Activity** shows what it did while you were away.
+
+The demo's AI readings and answers are saved from a real run, and its cases are labelled simulations. Anything that would add, change or send something shows a "Demo only" message.
+
+| Following a promised refund | Answers with references, by text or voice |
+|---|---|
+| ![A simulated case where a company promised a GBP 95.00 refund by 7 January](docs/images/case.png) | ![An answer about a laptop, with numbered references, a Listen button and a microphone](docs/images/ask.png) |
+
 ## What it does
 
 - **Reads** PDFs, PNGs and JPGs with AI, and asks you when a detail is unclear.
@@ -15,6 +35,39 @@ Hand your Elf a receipt, bill, warranty or subscription. It reads the document, 
 - **Answers questions** from your documents, with references. You can ask by voice and have the answer read aloud.
 - **Drafts** return requests and warranty claims. Nothing is sent to a company until you approve it, and it never makes payments.
 - **Follows the case.** After you approve an email to a company, it checks for a reply every time it wakes. It tells you what the reply means, tracks any date in it and drafts your answer. If they promise something by a date, such as a refund, it tracks that too and reminds you to check it arrived. If the company stays quiet for five days, it drafts a reminder. Follow-ups need your approval too, and only money you confirm counts as recovered.
+
+## Proof it works
+
+Run on the live Sprite on 28 and 29 December 2026 (times in UTC), using fictional sample papers. The linked files hold the original output, trimmed to the lines about each test, with account IDs and addresses removed.
+
+| What was tested | Result | Evidence |
+|---|---|---|
+| Memory survives a restart | The app restarted and still had all 8 documents | [1-restart.txt](docs/evidence/1-restart.txt) |
+| Wakes itself, no browser open | Asleep for 73 seconds, woken by the 21:00 schedule, checked its deadlines, prepared no repeat reminders | [2-wake-up.txt](docs/evidence/2-wake-up.txt) |
+| Box | Uploaded a file and read back an identical copy; collected a file from the Inbox once, not twice | [3-box.txt](docs/evidence/3-box.txt) |
+| Laptop demo with real Gemini | Read a receipt and warranty, matched them by serial number, answered with references, drafted a claim that waits for approval | [4-gemini-demo.txt](docs/evidence/4-gemini-demo.txt) |
+| Email | AgentMail sent a test email, and it arrived | [5-test-email.txt](docs/evidence/5-test-email.txt) |
+| **The whole job, unattended** | With the app closed, the Sprite slept for 16 minutes and woke on schedule. In 11 seconds it collected a sample receipt from Box, read it with Gemini, found the return window closing in 2 days, and sent one reminder email with the receipt attached. The recipient confirmed it arrived | [6-unattended-reminder.txt](docs/evidence/6-unattended-reminder.txt) |
+| Public demo, signed out | Pages load, a visitor gets the saved laptop answer, and every change, upload and email is refused. The visitor made no AI calls | [7-public-demo.txt](docs/evidence/7-public-demo.txt) |
+| The next check after a reminder | Sent the planned 1-day reminder and didn't repeat the earlier one | [8-next-reminder.txt](docs/evidence/8-next-reminder.txt) |
+| Reading accuracy | Gemini read all 29 checked details correctly across four sample PDFs and one photo-style image | [9-reading-accuracy.txt](docs/evidence/9-reading-accuracy.txt) |
+| OpenRouter with Gemini as backup | OpenRouter read papers, answered and drafted a claim. When it was made unavailable, Gemini took over and the activity log said so | [10-openrouter.txt](docs/evidence/10-openrouter.txt) |
+| Reading company replies | Four made-up company emails were read correctly with the real AI, and an instruction hidden in one was ignored. No email was sent or received | [11-on-the-case.txt](docs/evidence/11-on-the-case.txt) |
+| A case by real email | An approved return request was sent. The reply was read in a check started by hand, its date was tracked and an answer was drafted for approval. The owner played the company | [12-real-reply.txt](docs/evidence/12-real-reply.txt) |
+| **A reply handled unattended** | The approved answer was sent. The Sprite then woke on schedule, read the new reply, recorded a GBP 229.00 refund as offered but not yet received, and emailed the owner, all in 11 seconds. The owner played the company | [13-unattended-reply.txt](docs/evidence/13-unattended-reply.txt) |
+| Voice | A spoken sample question was understood word for word, and a 516-character answer was ready to play in 3.6 seconds. That speech was computer-made. The owner then asked a question aloud in the live app, got the right two deadlines in 9 seconds, and reported that the answer was read to them. They reported that voice worked on their phone too | [14-voice.txt](docs/evidence/14-voice.txt) |
+
+**Automated tests:** 93 pass (`npm test`). They use stand-ins for the AI and the connectors.
+
+## Limits
+
+- **Not tested yet:** real photos of paper documents, a promised date passing for real, a follow-up after five quiet days, and confirming a recovery email or resetting the password by real email.
+- **Companies were played by the owner.** No real company has replied to it yet.
+- **AI can misread a document.** Check dates, amounts and drafts against the original. The Elf asks when a detail is unclear, and it never makes payments.
+- **Use sample papers only on the free AI plans.** The services may use what they are sent.
+- **One owner.** Sign-ups aren't open, so everyone else gets the demo.
+- **Checks are hourly.** A reply can wait up to an hour to be read. Sleep times are measured to within about 5 seconds.
+- **Deleting a document in the app leaves its copy in Box.**
 
 ## How it works
 
@@ -42,7 +95,16 @@ Sprites Automation ──► src/agent/run.ts ───┘
 | AgentMail | Reminder emails, messages you have approved, and the replies to them |
 | Deepgram | Turning a spoken question into text, and reading answers aloud. Every request opts out of model training, and the app doesn't keep recordings |
 
-Deleting a document in the app leaves its copy in Box.
+## Models and data
+
+**OpenRouter** comes first, with Particle AI's free `particle-ai/particle-1:free` (change with `ELF_OPENROUTER_MODEL`). Without credit, it allows 50 free requests a day: a document takes one, a question two to five. OpenRouter lists this free version as one that may train on what it is sent, so your OpenRouter privacy settings must allow that for free models. Use sample documents only; the app shows a warning. PDFs are turned into text by OpenRouter's Cloudflare converter first.
+
+If OpenRouter can't be reached, is out of allowance or returns something unusable, Gemini does the job and the activity log says so. A refusal is never passed on. To put Gemini first, set `ELF_AI_FIRST=gemini`.
+
+**Gemini** (`gemini-3.5-flash-lite`, falling back to other Flash models when it is busy; change with `ELF_GEMINI_MODELS`). On the free tier, Google may use and review what the app sends, so use sample documents only; the app shows a warning. Google's terms also require a paid key before you offer the app to people in the UK, the EEA or Switzerland. With a paid key, set `ELF_GEMINI_PAID=1` to remove the warning.
+
+**Claude**, when neither of those is connected.
+It uses `claude-opus-5-6`, which requires 30-day data retention. If the model declines a request, the API may use a fallback model.
 
 ## Run it locally
 
@@ -89,53 +151,6 @@ The URL is private to your Fly organization by default. Making it public lets an
 
 - To record the results again, run `scripts/record-demo.ts` (instructions are in the file).
 - To give visitors live AI, use a paid plan and set `ELF_DEMO_LIVE_AI=1`. Each demo is then limited to 25 AI calls a day, and all demos together to 300.
-
-## Demo script
-
-1. Choose **Try the demo**, then **Hand over the receipt**. The Elf opens its reading of a sample laptop receipt.
-2. Choose **Hand over the warranty**. It links the two and starts watching the expiry date.
-3. Close the browser and let the Sprite sleep until its next scheduled check.
-4. Reopen the app. **Home** and **Activity** show what it did while you were away.
-5. Ask **"What should I know about my laptop?"** and follow the references.
-6. Pick the warranty claim question. The draft waits for your approval.
-
-## Test evidence
-
-Run on the live Sprite on 28 and 29 December 2026 (times in UTC), using fictional sample papers. The linked files hold the original output, trimmed to the lines about each test, with account IDs and addresses removed.
-
-| What was tested | Result | Evidence |
-|---|---|---|
-| Memory survives a restart | The app restarted and still had all 8 documents | [1-restart.txt](docs/evidence/1-restart.txt) |
-| Wakes itself, no browser open | Asleep for 73 seconds, woken by the 21:00 schedule, checked its deadlines, prepared no repeat reminders | [2-wake-up.txt](docs/evidence/2-wake-up.txt) |
-| Box | Uploaded a file and read back an identical copy; collected a file from the Inbox once, not twice | [3-box.txt](docs/evidence/3-box.txt) |
-| Laptop demo with real Gemini | Read a receipt and warranty, matched them by serial number, answered with references, drafted a claim that waits for approval | [4-gemini-demo.txt](docs/evidence/4-gemini-demo.txt) |
-| Email | AgentMail sent a test email, and it arrived | [5-test-email.txt](docs/evidence/5-test-email.txt) |
-| **The whole job, unattended** | With the app closed, the Sprite slept for 16 minutes and woke on schedule. In 11 seconds it collected a sample receipt from Box, read it with Gemini, found the return window closing in 2 days, and sent one reminder email with the receipt attached. The recipient confirmed it arrived | [6-unattended-reminder.txt](docs/evidence/6-unattended-reminder.txt) |
-| Public demo, signed out | Pages load, a visitor gets the saved laptop answer, and every change, upload and email is refused. The visitor made no AI calls | [7-public-demo.txt](docs/evidence/7-public-demo.txt) |
-| The next check after a reminder | Sent the planned 1-day reminder and didn't repeat the earlier one | [8-next-reminder.txt](docs/evidence/8-next-reminder.txt) |
-| Reading accuracy | Gemini read all 29 checked details correctly across four sample PDFs and one photo-style image | [9-reading-accuracy.txt](docs/evidence/9-reading-accuracy.txt) |
-| OpenRouter with Gemini as backup | OpenRouter read papers, answered and drafted a claim. When it was made unavailable, Gemini took over and the activity log said so | [10-openrouter.txt](docs/evidence/10-openrouter.txt) |
-| Reading company replies | Four made-up company emails were read correctly with the real AI, and an instruction hidden in one was ignored. No email was sent or received | [11-on-the-case.txt](docs/evidence/11-on-the-case.txt) |
-| A case by real email | An approved return request was sent. The reply was read in a check started by hand, its date was tracked and an answer was drafted for approval. The owner played the company | [12-real-reply.txt](docs/evidence/12-real-reply.txt) |
-| **A reply handled unattended** | The approved answer was sent. The Sprite then woke on schedule, read the new reply, recorded a GBP 229.00 refund as offered but not yet received, and emailed the owner, all in 11 seconds. The owner played the company | [13-unattended-reply.txt](docs/evidence/13-unattended-reply.txt) |
-| Voice | A spoken sample question was understood word for word, and a 516-character answer was ready to play in 3.6 seconds. That speech was computer-made. The owner then asked a question aloud in the live app, got the right two deadlines in 9 seconds, and reported that the answer was read to them. They reported that voice worked on their phone too | [14-voice.txt](docs/evidence/14-voice.txt) |
-
-Sleep is measured to within about 5 seconds.
-
-**Automated tests:** 93 pass (`npm test`). They use stand-ins for the AI and the connectors.
-
-**Not tested yet:** real photos of paper documents, a promised date passing for real, a follow-up after five quiet days, and confirming a recovery email or resetting the password by real email. The cases in the public demo are labelled simulations.
-
-## Models and data
-
-**OpenRouter** comes first, with Particle AI's free `particle-ai/particle-1:free` (change with `ELF_OPENROUTER_MODEL`). Without credit, it allows 50 free requests a day: a document takes one, a question two to five. OpenRouter lists this free version as one that may train on what it is sent, so your OpenRouter privacy settings must allow that for free models. Use sample documents only; the app shows a warning. PDFs are turned into text by OpenRouter's Cloudflare converter first.
-
-If OpenRouter can't be reached, is out of allowance or returns something unusable, Gemini does the job and the activity log says so. A refusal is never passed on. To put Gemini first, set `ELF_AI_FIRST=gemini`.
-
-**Gemini** (`gemini-3.5-flash-lite`, falling back to other Flash models when it is busy; change with `ELF_GEMINI_MODELS`). On the free tier, Google may use and review what the app sends, so use sample documents only; the app shows a warning. Google's terms also require a paid key before you offer the app to people in the UK, the EEA or Switzerland. With a paid key, set `ELF_GEMINI_PAID=1` to remove the warning.
-
-**Claude**, when neither of those is connected.
-It uses `claude-opus-5-6`, which requires 30-day data retention. If the model declines a request, the API may use a fallback model.
 
 ## Short public address (optional)
 

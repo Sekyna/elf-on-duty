@@ -16,6 +16,7 @@ import { CasePage, CasesPage } from "./pages/Cases.tsx";
 import { ActivityPage } from "./pages/Activity.tsx";
 import { ConfirmPage, ResetPage, SignIn, USERNAME } from "./pages/Account.tsx";
 import { SettingsPage } from "./pages/Settings.tsx";
+import { Footer, InfoPage, infoTitle, isInfo } from "./pages/Info.tsx";
 
 export interface Me { kind: "owner" | "demo"; name: string; timezone: string; hasDocs: boolean; freeAi: boolean; voice: boolean; savedQuestions: string[] | null }
 const NAV = [["/", "Home", House], ["/documents", "Documents", Files], ["/deadlines", "Deadlines", CalendarClock], ["/ask", "Ask your Elf", MessageCircle], ["/activity", "Activity", ActivityIcon], ["/settings", "Settings", Cog]] as const;
@@ -29,14 +30,14 @@ function App() {
   if (path === "/setup") return <Setup onDone={load} />;
   if (path === "/reset") return <ResetPage onDone={load} />;
   if (path === "/confirm") return <ConfirmPage />;
-  if (!me) return <Welcome onDone={load} />;
+  if (!me) return isInfo(path) ? <PublicInfo path={path} /> : <Welcome onDone={load} />;
   return <Shell me={me} path={path} onOut={() => { void api("/logout", { method: "POST" }).finally(() => { setMe(null); go("/"); }); }} />;
 }
 
 function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void }) {
   useLive();
   const [over, setOver] = useState(false), depth = useRef(0), input = useRef<HTMLInputElement>(null), at = "/" + (path.split("/")[1] ?? "");
-  useEffect(() => { document.title = `${at === "/cases" ? "On the case" : NAV.find((n) => n[0] === at)?.[1] ?? "Home"} · Elf on Duty`; }, [at]);
+  useEffect(() => { document.title = `${infoTitle(at) ?? (at === "/cases" ? "On the case" : NAV.find((n) => n[0] === at)?.[1] ?? "Home")} · Elf on Duty`; }, [at]);
   const saved = !!me.savedQuestions, [blocked, setBlocked] = useState(false);
   useEffect(() => { const show = () => setBlocked(true); window.addEventListener("elf:demo-only", show); return () => window.removeEventListener("elf:demo-only", show); }, []);
   // In the public demo every control on the page is shown but blocked, unless it is marked data-demo-ok. The server refuses the same actions.
@@ -48,7 +49,7 @@ function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void })
   };
   const pick = () => saved ? demoOnly() : input.current?.click();
   const files = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
-  const page = at === "/documents" && path.split("/")[2] ? <DocumentPage key={path} id={path.split("/")[2]!} /> : at === "/documents" ? <DocumentsPage me={me} onUpload={pick} /> : at === "/cases" ? (path.split("/")[2] ? <CasePage key={path} id={path.split("/")[2]!} me={me} /> : <CasesPage />) : at === "/deadlines" ? <DeadlinesPage /> : at === "/ask" ? <AskPage me={me} /> : at === "/activity" ? <ActivityPage /> : at === "/settings" ? <SettingsPage me={me} onOut={onOut} /> : <HomePage me={me} onUpload={pick} />;
+  const page = isInfo(at) ? <InfoPage key={at} path={at} /> : at === "/documents" && path.split("/")[2] ? <DocumentPage key={path} id={path.split("/")[2]!} /> : at === "/documents" ? <DocumentsPage me={me} onUpload={pick} /> : at === "/cases" ? (path.split("/")[2] ? <CasePage key={path} id={path.split("/")[2]!} me={me} /> : <CasesPage />) : at === "/deadlines" ? <DeadlinesPage /> : at === "/ask" ? <AskPage me={me} /> : at === "/activity" ? <ActivityPage /> : at === "/settings" ? <SettingsPage me={me} onOut={onOut} /> : <HomePage me={me} onUpload={pick} />;
   return (
     <div className="shell" onDragEnter={(e) => { if (files(e)) { depth.current++; setOver(true); } }} onDragLeave={(e) => { if (files(e) && --depth.current <= 0) { depth.current = 0; setOver(false); } }} onDragOver={(e) => { if (files(e)) e.preventDefault(); }}
       onDrop={(e) => { if (!files(e)) return; e.preventDefault(); depth.current = 0; setOver(false); if (saved) demoOnly(); else void uploadFiles([...e.dataTransfer.files]); }}>
@@ -65,12 +66,19 @@ function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void })
         {me.freeAi && <p className="demo-bar"><strong>Use sample papers only.</strong> Documents and questions here go to free AI services: Particle 1 through OpenRouter, or Google Gemini. These companies may use them to improve their products, and people may review them.</p>}
         <div className="topbar"><Link to="/" className="brand small"><img src="/elf.svg" alt="" width={30} height={30} /><span>Elf on Duty</span></Link><div className="top-actions"><Link to="/ask" className="ask-link" aria-current={at === "/ask" ? "page" : undefined}><MessageCircle size={18} aria-hidden />Ask your Elf</Link><Bells /></div></div>
         <main id="main" tabIndex={-1} onMouseDownCapture={guard} onClickCapture={guard} onSubmitCapture={guard}>{page}</main>
+        <Footer path={at} />
       </div>
       <button className="fab" onClick={pick} aria-label="Upload documents"><Upload size={22} /></button>
       {blocked && <Dialog title="Demo only" onClose={() => setBlocked(false)}><p>This feature is switched off in the public demo. You can still hand over the sample papers on Home and pick a question in Ask your Elf.</p></Dialog>}
       {over && <div className="drop"><div><Elf mood="working" size={130} /><h2>Hand it over</h2><p>PDF, PNG or JPG, up to 15 MB each</p></div></div>}
     </div>
   );
+}
+
+/** The footer's pages for someone who hasn't signed in or opened the demo. */
+function PublicInfo({ path }: { path: string }) {
+  useEffect(() => { document.title = `${infoTitle(path)} · Elf on Duty`; return () => { document.title = "Elf on Duty"; }; }, [path]);
+  return <div className="outside"><div className="topbar plain-top"><Link to="/" className="brand"><img src="/elf.svg" alt="" width={34} height={34} /><span>Elf on Duty</span></Link></div><main><InfoPage key={path} path={path} /></main><Footer path={path} /></div>;
 }
 
 function Bells() {
@@ -86,7 +94,7 @@ function Bells() {
 function Welcome({ onDone }: { onDone: () => void }) {
   const [busy, run] = useBusy(), [login, setLogin] = useState(false), [join, setJoin] = useState(false);
   const demo = () => run(async () => { await api("/demo", { body: { timezone } }); go("/"); onDone(); });
-  return <div className="welcome"><div className="welcome-in">
+  return <div className="outside"><div className="welcome"><div className="welcome-in">
     <Elf size={190} mood={busy ? "working" : "on_duty"} />
     <h1>Your paperwork takes care of itself.</h1>
     <p className="lead">Hand your Elf a receipt, bill or warranty. It reads it, remembers it, and wakes up on its own to warn you before a date slips past.</p>
@@ -94,7 +102,7 @@ function Welcome({ onDone }: { onDone: () => void }) {
       : <div className="row middle enter"><button className="btn primary big" disabled={busy} onClick={demo}>{busy ? "Setting out sample paperwork" : "Try the demo"}</button><button className="btn big" onClick={() => setLogin(true)}>Sign in</button><button className="btn big" onClick={() => setJoin(true)}>Sign up</button></div>}
     <p className="fine">The demo gives you a private workspace with sample documents. No account needed.</p>
     {join && <Dialog title="Sign-ups aren't open yet" onClose={() => setJoin(false)}><p>For now, only the owner has an account. You can look around with sample paperwork in the demo, without signing up.</p><div className="row end"><button className="btn primary" disabled={busy} onClick={() => { setJoin(false); void demo(); }}>Try the demo</button></div></Dialog>}
-  </div></div>;
+  </div></div><Footer /></div>;
 }
 
 function Setup({ onDone }: { onDone: () => void }) {
