@@ -6,13 +6,14 @@ import { config } from "../config.ts";
 import { call, ConnectorError, connector } from "../connectors/gateway.ts";
 import type { User } from "../types.ts";
 import { log } from "../activity.ts";
+import { askCloudflare, cloudflareForm, usesCloudflare } from "./cloudflare.ts";
 import { askRouter, CantRead, onBehalfOf, routerForm, usesOpenRouter, type Message } from "./openrouter.ts";
-import { AiError, checkStop, claude, explainAiError } from "./client.ts";
+import { AiError, checkStop, claude, explainAiError, mayRequest, OutOfAllowance } from "./client.ts";
 
 /**
  * The three ways the Elf uses a model: fill in a form, write a line, or work with tools.
  * That is OpenRouter's free model. Gemini can be switched on as its backup (ELF_GEMINI=1), or put first
- * (ELF_AI_FIRST=gemini). Claude is used when neither is available. Everything around the model stays the same.
+ * (ELF_AI_FIRST=gemini). Cloudflare comes last. Claude is used when neither is available. Everything around the model stays the same.
  */
 export interface Paper { mime: string; bytes: Buffer }
 interface Job { system: string; text: string; effort: "low" | "medium"; maxTokens: number }
@@ -69,42 +70,45 @@ const textOf = (a: Answer) => a.content.parts.filter((p) => !p.thought).map((p) 
 function schemaOf(s: z.ZodType) { const { $schema: _, ...rest } = z.toJSONSchema(s) as Record<string, unknown>; return rest; }
 
 /* ---------- Choosing between them ---------- */
-type Name = "openrouter" | "gemini";
-const label = (n: Name) => (n === "gemini" ? "Gemini" : config.openrouterName);
-/** A refusal is final. A step that failed inside a tool has already been through both AIs. */
-const passOn = (n: Name, e: unknown) => (n === "gemini" ? unavailable(e) : !(e instanceof AiError) || e instanceof CantRead);
+type Name = "openrouter" | "gemini" | "cloudflare";
+const label = (n: Name) => (n === "gemini" ? "Gemini" : n === "cloudflare" ? "Cloudflare" : config.openrouterName);
+/** A refusal is final. A step that failed inside a tool has already been through every AI. */
+const passOn = (n: Name, e: unknown) => (n === "gemini" ? unavailable(e) : !(e instanceof AiError) || e instanceof CantRead || e instanceof OutOfAllowance);
 
-function explainRouter(e: unknown): AiError {
+function explainRouter(n: Name, e: unknown): AiError {
   if (e instanceof AiError) return e;
-  console.error("openrouter error:", e instanceof Error ? e.message : e);
+  console.error(`${n} error:`, e instanceof Error ? e.message : e);
   if (!(e instanceof ConnectorError)) return new AiError("I couldn't make sense of the result. Trying again usually helps.", true);
   if (e.status === 429) return new AiError(`The free AI is busy, or its allowance for today is used up. I'll try again on my next shift.`, true, true);
-  if (e.status === 401 || e.status === 403) return new AiError("OpenRouter turned down the connection. Check its connector.", true, true);
-  return new AiError("I couldn't reach OpenRouter. I'll try again on my next shift.", true, true);
+  if (e.status === 401 || e.status === 403) return new AiError(`${n === "cloudflare" ? "Cloudflare" : "OpenRouter"} turned down the connection. Check its connector.`, true, true);
+  return new AiError(`I couldn't reach ${n === "cloudflare" ? "Cloudflare" : "OpenRouter"}. I'll try again on my next shift.`, true, true);
 }
 
-/** Tries the first AI, then the other. Returns null when neither is connected. `quick` tells a job that another AI is waiting. */
-async function firstThatWorks<T>(user: User, jobs: Record<Name, (quick: boolean) => Promise<T>>, documentId?: string): Promise<{ value: T } | null> {
-  const ready = { openrouter: await usesOpenRouter(user), gemini: await usesGemini() };
-  const order = (config.aiFirst === "gemini" ? ["gemini", "openrouter"] as const : ["openrouter", "gemini"] as const).filter((n) => ready[n]);
+/** Tries each AI in turn. Returns null when none is connected. Leave out a job that AI shouldn't do. `quick` tells a job that another AI is waiting. */
+async function firstThatWorks<T>(user: User, jobs: Partial<Record<Name, (quick: boolean) => Promise<T>>>, documentId?: string): Promise<{ value: T } | null> {
+  const ready = { openrouter: await usesOpenRouter(user), gemini: await usesGemini(), cloudflare: await usesCloudflare() };
+  const order = (config.aiFirst === "gemini" ? ["gemini", "openrouter", "cloudflare"] as const : ["openrouter", "gemini", "cloudflare"] as const).filter((n) => ready[n] && jobs[n]);
   for (const [i, n] of order.entries()) {
     try {
-      const value = await onBehalfOf.run(user, () => jobs[n](i < order.length - 1));
-      if (i) log(user.id, "backup", `${label(order[0]!)} couldn't do this one, so ${label(n)} did it instead.`, { documentId });
+      if (n === "openrouter") mayRequest(user);
+      const value = await onBehalfOf.run(user, () => jobs[n]!(i < order.length - 1));
+      if (i) log(user.id, "backup", user.kind === "demo" ? "The main AI wasn't available just now, so a backup AI did this." : `${label(order[0]!)} couldn't do this one, so ${label(n)} did it instead.`, { documentId });
       return { value };
     } catch (e) {
-      const known = n === "gemini" ? explainGemini(e) : explainRouter(e);
+      const known = n === "gemini" ? explainGemini(e) : explainRouter(n, e);
       if (i < order.length - 1 && passOn(n, e)) continue;
-      throw i && known.transient && !(e instanceof AiError) ? new AiError(`Neither AI could do this just now. ${known.message}`, true, known.setup) : known;
+      throw i && known.transient && !(e instanceof AiError) ? new AiError(`None of the AIs could do this just now. ${known.message}`, true, known.setup) : known;
     }
   }
   return null;
 }
 
 /* ---------- What the rest of the app calls ---------- */
-export async function fillIn<T extends z.ZodType>(job: Job & { shape: T; user: User; paper?: Paper; documentId?: string }): Promise<z.infer<T>> {
+export async function fillIn<T extends z.ZodType>(job: Job & { shape: T; user: User; paper?: Paper; documentId?: string; onBackup?: (() => void) | undefined }): Promise<z.infer<T>> {
   const done = await firstThatWorks<z.infer<T>>(job.user, {
     openrouter: async (quick) => job.shape.parse(await routerForm(quick, job.system, job.text, schemaOf(job.shape), job.paper)),
+    // Only where the caller is ready to mark the result for checking.
+    ...(job.onBackup ? { cloudflare: async () => { const v = job.shape.parse(await cloudflareForm(job.system, job.text, schemaOf(job.shape), job.paper)); job.onBackup!(); return v; } } : {}),
     gemini: async (quick) => {
       const paper: Part[] = job.paper ? [{ inlineData: { mimeType: job.paper.mime, data: job.paper.bytes.toString("base64") } }] : [];
       const a = await gemini(job.system, [{ role: "user", parts: [...paper, { text: job.text }] }], job.effort, { config: { responseMimeType: "application/json", responseJsonSchema: schemaOf(job.shape) } }, undefined, quick);
@@ -131,6 +135,7 @@ export async function fillIn<T extends z.ZodType>(job: Job & { shape: T; user: U
 export async function writeLine(job: Job & { user: User }): Promise<string> {
   const done = await firstThatWorks(job.user, {
     openrouter: async (quick) => String((await askRouter([{ role: "system", content: job.system }, { role: "user", content: job.text }], quick)).content ?? "").trim(),
+    cloudflare: async () => String((await askCloudflare([{ role: "system", content: job.system }, { role: "user", content: job.text }])).content ?? "").trim(),
     gemini: async (quick) => textOf(await gemini(job.system, [{ role: "user", parts: [{ text: job.text }] }], job.effort, {}, undefined, quick)),
   });
   if (done) return done.value;
@@ -159,12 +164,12 @@ const toolSpecs = (tools: Tool[]) => tools.map((tool) => {
   return { name: t.name, description: t.description, schema };
 });
 
-/** The free model. Each finished round goes into `done`. */
-async function routerTools(quick: boolean, system: string, turns: Turn[], tools: Tool[], done: Step[]): Promise<string> {
+/** OpenRouter's free model, or Cloudflare's, which speaks the same way. Each finished round goes into `done`. */
+async function routerTools(askModel: (messages: Message[], quick: boolean, extra: { tools: object[] }) => Promise<Message>, quick: boolean, system: string, turns: Turn[], tools: Tool[], done: Step[]): Promise<string> {
   const messages: Message[] = [{ role: "system", content: system }, ...turns.map((t) => ({ role: t.role, content: t.text }))];
   const specs = toolSpecs(tools).map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.schema } }));
   for (let round = 0; round < MAX_ROUNDS; round++) {
-    const m = await askRouter(messages, quick, { tools: specs });
+    const m = await askModel(messages, quick, { tools: specs });
     if (!m.tool_calls?.length) { const text = String(m.content ?? "").trim(); if (!text) throw new Error("empty answer"); return text; }
     messages.push(m);
     for (const c of m.tool_calls) {
@@ -210,7 +215,8 @@ ${JSON.stringify(done.map((s) => ({ tool: s.name, input: s.args, [s.error ? "err
 export async function workWithTools(user: User, system: string, context: string, turns: Turn[], tools: Tool[]): Promise<string> {
   const steps: Step[] = [], full = `${system}\n\n${context}`;
   const answer = await firstThatWorks(user, {
-    openrouter: (quick) => routerTools(quick, full, carryOn(turns, [...steps]), tools, steps),
+    openrouter: (quick) => routerTools(askRouter, quick, full, carryOn(turns, [...steps]), tools, steps),
+    cloudflare: (quick) => routerTools(askCloudflare, quick, full, carryOn(turns, [...steps]), tools, steps),
     gemini: (quick) => geminiTools(quick, full, carryOn(turns, [...steps]), tools, steps),
   });
   if (answer) return answer.value;

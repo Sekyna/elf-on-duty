@@ -86,7 +86,7 @@ test("a scan without text goes to Gemini instead of being guessed at", async () 
 test("when both are out of allowance the paper waits and uses up no tries", async () => {
   router = [daily]; const id = await add(owner, "headphones");
   assert.equal(await processDocument(owner, id), false);
-  assert.equal(sent.length, 1); assert.equal(doc(id).status, "queued"); assert.equal(doc(id).attempts, 0); assert.match(doc(id).error, /Neither AI.*free allowance/);
+  assert.equal(sent.length, 1); assert.equal(doc(id).status, "queued"); assert.equal(doc(id).attempts, 0); assert.match(doc(id).error, /None of the AIs.*free allowance/);
 });
 test("visitors never reach OpenRouter when live AI is off for them", async () => {
   config.demo.liveAi = false; after(() => { config.demo.liveAi = true; });

@@ -159,6 +159,9 @@ const MIGRATIONS = [
   `ALTER TABLE preferences ADD COLUMN schedule_minute INTEGER NOT NULL DEFAULT 0;`,
   `ALTER TABLE cases ADD COLUMN promise_id TEXT REFERENCES deadlines(id) ON DELETE SET NULL;`,
   `ALTER TABLE ai_usage ADD COLUMN requests INTEGER NOT NULL DEFAULT 0;`,
+  `ALTER TABLE ai_usage ADD COLUMN neurons REAL NOT NULL DEFAULT 0;
+   ALTER TABLE documents ADD COLUMN read_by_backup INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE voice_usage (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, day TEXT NOT NULL, seconds INTEGER NOT NULL DEFAULT 0, chars INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, day));`,
 ];
 
 let instance: DatabaseSync | null = null;

@@ -31,6 +31,7 @@ export interface Prefs {
   muted_types: string; schedule: "quarter" | "hourly" | "six_hours" | "daily"; schedule_hour: number; schedule_minute: number; schedule_paused: number;
 }
 export interface Doc {
+  read_by_backup: number;
   id: string; user_id: string; title: string; original_name: string; mime: string; size: number; sha256: string; file: string;
   source: "upload" | "box" | "sample" | "demo"; status: "queued" | "processing" | "ready" | "failed";
   error: string | null; attempts: number; claimed_at: string | null; doc_type: DocType; summary: string | null;

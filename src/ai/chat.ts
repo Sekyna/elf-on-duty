@@ -56,6 +56,15 @@ export function earlier(user: User): { role: "user" | "assistant"; text: string 
   return rows.map((m) => ({ role: m.role, text: m.status ? `${m.text}\n\n(Since then: this draft is ${DRAFT_NOW[m.status] ?? m.status}.)` : m.text }));
 }
 
+/** Turns [[doc:1a2b3c4d]] into a link to a real document. Some models put several refs in one pair of brackets, or use the full id. Invented ones are dropped. */
+export function linkRefs(raw: string, find: (short: string) => string | null): string {
+  const ID = "(?:doc:)?[0-9a-f]{8}(?:-[0-9a-f-]{27})?";
+  return raw.replace(new RegExp(`\\s*\\[+\\s*${ID}(?:[\\[\\],;\\s]+${ID})*[^\\[\\]]*\\]+`, "g"), (m) => {
+    const ids = [...m.matchAll(new RegExp(ID, "g"))].map((x) => find(x[0].replace("doc:", "").slice(0, 8))).filter((x) => x !== null);
+    return ids.length || m.trim().startsWith("[[") ? [...new Set(ids)].map((id) => ` [[${id}]]`).join("") : m;
+  }).replace(/\s*\[\[(?![0-9a-f-]{36}\]\])[^[\]]*\]\]/g, ""); // and anything else a model put in double brackets
+}
+
 export async function ask(user: User, question: string, onStep: (label: string) => void): Promise<Reply> {
   const day = today(user.timezone);
   let actionId: string | null = null;
@@ -180,11 +189,10 @@ export async function ask(user: User, question: string, onStep: (label: string) 
     const raw = (await workWithTools(user, SYSTEM, context, [...history, { role: "user", text: question }], tools)) || "I looked, but I got tangled up before I could answer. Could you ask me again?";
     // Only refs that resolve to this person's real documents survive.
     const refs = new Map<string, Ref>();
-    const text = raw.replace(/\s*\[\[\s*(?:doc:)?([0-9a-f]{8})[^\]]*\]\]/g, (_m, s: string) => {
+    const text = linkRefs(raw, (s) => {
       const d = byShort(user.id, s);
-      if (!d) return "";
-      refs.set(d.id, { id: d.id, title: d.title, doc_type: d.doc_type });
-      return ` [[${d.id}]]`;
+      if (d) refs.set(d.id, { id: d.id, title: d.title, doc_type: d.doc_type });
+      return d?.id ?? null;
     });
     const list = [...refs.values()];
     run("INSERT INTO chat_messages(user_id, role, text, refs, action_id, created_at) VALUES (?, 'assistant', ?, ?, ?, ?)", user.id, text, J(list), actionId, now());

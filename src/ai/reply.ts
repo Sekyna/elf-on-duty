@@ -25,6 +25,7 @@ const WRITING = `When you write a reply: it goes out in the person's own name af
 
 export interface CaseFacts { kind: string; company: string; signed_by: string; first_written_on: string; documents: unknown[]; earlier_messages: { from: "you" | "company"; date: string; text: string }[] }
 
+/** Left out of the backup AI's work: a misread promise or date matters more than waiting for the next shift. */
 export async function readReply(user: User, facts: CaseFacts, email: { subject: string; text: string; date: string; attachments: string[] }): Promise<RawReading> {
   spendCall(user);
   return fillIn({
@@ -35,7 +36,7 @@ export async function readReply(user: User, facts: CaseFacts, email: { subject: 
 
 export async function writeReply(user: User, facts: CaseFacts, say: string): Promise<string> {
   spendCall(user);
-  return (await fillIn({ user, shape: z.object({ body: z.string() }), effort: "medium", maxTokens: 6000, system: `${RULES}\n\n${WRITING}`, text: JSON.stringify({ facts, what_the_person_wants_to_say: say }) })).body;
+  return (await fillIn({ user, onBackup: () => {}, shape: z.object({ body: z.string() }), effort: "medium", maxTokens: 6000, system: `${RULES}\n\n${WRITING}`, text: JSON.stringify({ facts, what_the_person_wants_to_say: say }) })).body;
 }
 
 export interface CleanDate { date: string; certain: boolean; quote: string }

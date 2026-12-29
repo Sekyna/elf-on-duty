@@ -35,9 +35,9 @@ Report only what the document states:
 - Dates are YYYY-MM-DD. If day and month could be swapped and nothing on the document (address, currency, another date) settles it, use your best reading with confidence "low" and give the other reading in note.
 - Use "low" for anything smudged, cut off, handwritten unclearly or ambiguous, "medium" when you had to interpret, "high" when it is plainly printed.`;
 
-export async function extract(user: User, mime: string, bytes: Buffer, documentId?: string): Promise<RawExtraction> {
+export async function extract(user: User, mime: string, bytes: Buffer, documentId?: string, onBackup?: () => void): Promise<RawExtraction> {
   spendCall(user);
-  return fillIn({ user, documentId, shape: Extraction, system: SYSTEM, paper: { mime, bytes }, text: "Read this document.", effort: "medium", maxTokens: 16_000 });
+  return fillIn({ user, documentId, onBackup, shape: Extraction, system: SYSTEM, paper: { mime, bytes }, text: "Read this document.", effort: "medium", maxTokens: 16_000 });
 }
 
 export interface CleanField { key: FieldKey; value: string | null; status: "ok" | "uncertain"; confidence: string; evidence: string; note: string | null }
@@ -81,6 +81,13 @@ export function validate(raw: RawExtraction, today: string): CleanField[] {
   const months = v("warranty_months"), ends = v("warranty_expiry"), start = v("warranty_start_date") ?? bought;
   if (start && months && ends && Math.abs(daysBetween(addMonths(start, Number(months)), ends)) > 2) doubt("warranty_expiry", `The printed expiry doesn't match ${months} months from ${start}.`);
   return [...out.values()];
+}
+/** The backup AI has missed return windows and treated an unclear date as certain. So a printed window is picked up from the terms, and every date needs a yes. */
+export function askAboutDates(fields: CleanField[]): CleanField[] {
+  const has = (k: FieldKey) => fields.some((f) => f.key === k && f.value), terms = fields.find((f) => f.key === "terms")?.value ?? "";
+  const m = has("return_window_days") || has("return_deadline") ? null : /\breturn(?:s|ed)?\b[^.]{0,80}?\bwithin (\d{1,3}) days\b/i.exec(terms);
+  const all = m ? [...fields, { key: "return_window_days" as const, value: String(Number(m[1])), status: "ok" as const, confidence: "low", evidence: m[0], note: null }] : fields;
+  return all.map((f) => f.value && f.status === "ok" && (/_(date|deadline|expiry)$/.test(f.key) || f.key === "return_window_days" || f.key === "warranty_months") ? { ...f, status: "uncertain" as const, note: "My backup AI read this one. Please check it against the original." } : f);
 }
 
 export const docTypeOf = (r: RawExtraction): DocType => r.doc_type;

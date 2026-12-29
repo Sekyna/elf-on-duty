@@ -1,0 +1,39 @@
+Live AI for visitors, 29 December 2026 (UTC)
+Run on the live app as a signed-out visitor, through its public address. All papers are made up; the photo is a computer-made image.
+References are shortened to [ref], and repeated lines and unrelated activity are left out.
+
+1. With OpenRouter
+23:13:09 laptop-receipt -> ready | Fenwright Electronics — Auralis Book 14 Pro laptop receipt |  return_window_days=30, serial_number=AB14-7QX2-90518
+23:13:46 laptop-warranty -> ready | Auralis Book 14 Pro limited warranty certificate |  serial_number=AB14-7QX2-90518, warranty_expiry=2027-01-10
+23:13:54 photo.png -> ready | Pineholt Kitchens receipt for Morrow kettle |  return_window_days=30, serial_number=MK-55210
+  The next request was refused: OpenRouter's 50 free requests for the day were used up.
+  23:13:57 "Draft a warranty claim for my laptop." opened the saved draft, and said it was saved from an earlier real run.
+
+2. With OpenRouter used up, so Cloudflare did the work ("asks" means the app asks for the detail to be confirmed)
+23:44:11 scan.pdf -> failed | scan | This PDF looks like a scan, and I can't read the words in it. Try a PDF with real text, or a clear photo. [] 
+23:44:13 photo.png -> ready | Pineholt Kitchens sales receipt |  ["amount=42.5","currency=GBP","merchant=PINEHOLT KITCHENS","product=Morrow kettle 1.7 L","purchase_date=2026-12-20 (asks)","reference_number=PK-30871","return_window_days=30 (asks)","serial_number=MK-55210",... [read by backup]
+23:44:22 kettle.pdf -> ready | Pineholt Kitchens sales receipt |  ["amount=42.5","currency=GBP","merchant=PINEHOLT KITCHENS","product=Morrow kettle 1.7 L","purchase_date=2026-12-20 (asks)","return_window_days=30 (asks)","serial_number=MK-55210",... [read by backup]
+23:44:28 Q: What should I know about my laptop? (6.3s)
+   answer: You have an Auralis Book 14 Pro laptop (16 GB / 512 GB) [ref].
+
+- It was purchased from Fenwright Electronics on 10 January 2026 for GBP 1,149.00 [ref].
+- The warranty covers faults in materials and workmanship, including the battery, display, and keyboard, but excludes accidental or liquid damage and normal wear [ref].
+- Your warranty expires in 12 days, on 10 January 2027 [ref]. 
+23:44:34 Q: When does my laptop warranty end, and by when could I return the kettle? (5.8s)
+   answer: - Your laptop warranty expires on 10 January 2027 [ref].
+- You can return the Morrow kettle until 19 January 2027 [ref]. Note that this date is uncertain as it was calculated from the 30-day return window on the receipt [ref]. 
+23:44:44 Q: Draft a warranty claim for my laptop. The screen flickers. (10.4s)
+   answer: I've prepared a warranty claim draft for your Auralis Book 14 Pro regarding the screen flickering. It includes your receipt and warranty document [ref] [ref].
+
+You can find the draft waiting for your approval. | draft: awaiting_approval Warranty Claim: Auralis Book 14 Pro (Serial: AB14-7QX2-90518)
+  In an earlier run that evening the backup missed the photo's return window, answered one question without looking, and couldn't write
+  the draft. The app now finds a printed window in the terms, makes the backup look things up first, and repairs its malformed requests.
+
+3. Voice, and what stays closed
+23:44:45 approve a draft: 403 {"error":"Demo workspaces can't send real email. In your own workspace, this is where it would go out."}
+23:44:46 read aloud: 200 13968 bytes 1.2s
+23:44:46 heard back: 200 {"text":"When does my laptop warranty end?"}
+23:44:47 connections: null
+23:44:47 POST /settings/test-email 403
+23:44:47 PUT /account 403
+  The answer's connection was cut on purpose in a desktop browser. The page fetched the finished answer by itself.

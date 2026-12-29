@@ -16,6 +16,9 @@ export const config = {
   openrouterModel: process.env.ELF_OPENROUTER_MODEL ?? "particle-ai/particle-1:free",
   /** OpenRouter passes a request on to this one when the first is busy. It still counts as one request. */
   openrouterBackup: process.env.ELF_OPENROUTER_BACKUP ?? "nvidia/nemotron-3.5-super-vl:free",
+  /** The last backup, on Cloudflare Workers AI. Set ELF_CLOUDFLARE_MODEL to nothing to turn it off. Its free plan allows 10,000 neurons a day (UTC). */
+  cloudflareModel: process.env.ELF_CLOUDFLARE_MODEL ?? "@cf/google/gemma-4-26b-a4b-it",
+  neuronsPerDay: Number(process.env.ELF_CLOUDFLARE_DAILY ?? 10_000),
   openrouterName: process.env.ELF_OPENROUTER_NAME ?? "Particle 1",
   /** Scales the pauses between retries; tests set it to 0. */
   retryWait: Number(process.env.ELF_RETRY_WAIT ?? 1),
@@ -34,5 +37,7 @@ export const config = {
   /** What OpenRouter allows in a day (UTC) on free models: 50, or more once credit has been bought. Everyone shares it, so visitors may use 70%, and stop while a tenth is left for the owner. */
   requestsPerDay: Number(process.env.ELF_OPENROUTER_DAILY ?? 50),
   /** Visitors use the live AI. Set ELF_DEMO_LIVE_AI=0 to show them saved results only. */
-  demo: { liveAi: process.env.ELF_DEMO_LIVE_AI !== "0", requestShare: 0.7, requestStop: 0.9, requestsEach: 15, maxDocs: 25, aiCallsPerDay: 25, aiCallsPerDayAllDemos: 300, ttlDays: 3 },
+  demo: { liveAi: process.env.ELF_DEMO_LIVE_AI !== "0", requestShare: 0.7, requestStop: 0.9, requestsEach: 15, neuronsEach: 1000,
+    /** Voice spends the owner's Deepgram credit. Seconds of recording and characters read aloud, per day. Together, about a dollar at most. */
+    voice: { secondsEach: 300, secondsAll: 1800, charsEach: 4000, charsAll: 20_000, maxClip: 1_200_000 }, maxDocs: 25, aiCallsPerDay: 25, aiCallsPerDayAllDemos: 300, ttlDays: 3 },
 };

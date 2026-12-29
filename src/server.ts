@@ -29,6 +29,7 @@ import { elfInbox, mailStatus, sendMail } from "./connectors/agentmail.ts";
 import { casesOf, caseView, confirmCaseDate, draftForCase, keepWaiting, mustCase, OUTCOMES, recordSent, settleCase, wonBack } from "./cases.ts";
 import { openrouter, usesOpenRouter } from "./ai/openrouter.ts";
 import { usesGemini } from "./ai/think.ts";
+import { usesCloudflare } from "./ai/cloudflare.ts";
 import { connector, ConnectorError } from "./connectors/gateway.ts";
 import { readFile, UserError } from "./storage.ts";
 import { MAX_CLIP, speak, transcribe, voiceReady } from "./voice.ts";
@@ -137,7 +138,7 @@ api.use("*", async (c, next) => {
 const uid = (c: Context<Env>) => c.get("user").id;
 
 /* ---------- Home ---------- */
-api.get("/me", async (c) => { const u = c.get("user"); const saved = savedOnly(u); return c.json({ voice: u.kind === "owner" && (await voiceReady()), savedQuestions: saved ? SAVED_QUESTIONS : null, freeAi: !saved && ((!config.geminiPaid && (await usesGemini())) || (config.openrouterModel.endsWith(":free") && (await usesOpenRouter(u)))), kind: u.kind, name: u.name, timezone: u.timezone, hasDocs: !!get("SELECT 1 FROM documents WHERE user_id=?", u.id) }); });
+api.get("/me", async (c) => { const u = c.get("user"); const saved = savedOnly(u); return c.json({ voice: !saved && (await voiceReady()), savedQuestions: saved ? SAVED_QUESTIONS : null, freeAi: !saved && ((!config.geminiPaid && (await usesGemini())) || (config.openrouterModel.endsWith(":free") && (await usesOpenRouter(u)))), kind: u.kind, name: u.name, timezone: u.timezone, hasDocs: !!get("SELECT 1 FROM documents WHERE user_id=?", u.id) }); });
 
 const AWAY_MS = 20 * 60_000;
 api.get("/home", async (c) => {
@@ -200,7 +201,7 @@ api.post("/documents", bodyLimit({ maxSize: config.maxUploadBytes + 200_000, onE
 });
 api.get("/documents/:id", (c) => {
   const u = c.get("user"), d = mustDoc(u.id, c.req.param("id")), day = today(u.timezone);
-  return c.json({ ...card(d, day), size: d.size, processed_at: d.processed_at, box_error: d.box_error, fields: Object.values(fieldsOf(d.id)),
+  return c.json({ ...card(d, day), size: d.size, processed_at: d.processed_at, box_error: d.box_error, read_by_backup: !!d.read_by_backup, fields: Object.values(fieldsOf(d.id)),
     deadlines: all<Deadline>("SELECT * FROM deadlines WHERE document_id=? ORDER BY due_date", d.id).map((x) => ({ ...x, days: daysBetween(day, x.due_date), bucket: bucketOf(x, day) })),
     related: linkedDocs(d.id).map((l) => ({ id: l.id, title: l.title, doc_type: l.doc_type, reason: l.link_reason })),
     reminders: all("SELECT id, channel, subject, status, sent_at, created_at FROM notifications WHERE document_id=? ORDER BY created_at DESC LIMIT 20", d.id),
@@ -292,10 +293,9 @@ api.post("/chat", async (c) => {
 api.delete("/chat", (c) => { run("DELETE FROM chat_messages WHERE user_id=?", uid(c)); return c.json({ ok: true }); });
 
 /* ---------- Voice ---------- */
-// Only for the owner, because every use spends credit. Visitors see the buttons and get the "Demo only" answer above.
-const ownVoice: MiddlewareHandler<Env> = async (c, next) => { if (c.get("user").kind !== "owner") return c.json({ error: "Demo only: voice is switched off for visitors.", demoOnly: true }, 403); await next(); };
-api.post("/voice/transcribe", ownVoice, bodyLimit({ maxSize: MAX_CLIP, onError: () => { throw new UserError("That recording is too long. Please keep it under a minute.", 413); } }), async (c) => c.json({ text: await transcribe(await c.req.arrayBuffer(), c.req.header("content-type") ?? "") }));
-api.post("/voice/speak", ownVoice, async (c) => c.body(new Uint8Array(await speak((await body(c, z.object({ text: z.string().trim().min(1).max(20_000) }))).text)), 200, { "Content-Type": "audio/mpeg" }));
+// Every use spends the owner's credit, so visitors share a small daily amount (see reserve in voice.ts).
+api.post("/voice/transcribe", bodyLimit({ maxSize: MAX_CLIP, onError: () => { throw new UserError("That recording is too long. Please keep it under a minute.", 413); } }), async (c) => c.json({ text: await transcribe(c.get("user"), await c.req.arrayBuffer(), c.req.header("content-type") ?? "") }));
+api.post("/voice/speak", async (c) => c.body(new Uint8Array(await speak(c.get("user"), (await body(c, z.object({ text: z.string().trim().min(1).max(20_000) }))).text)), 200, { "Content-Type": "audio/mpeg" }));
 
 /* ---------- Cases ---------- */
 api.get("/cases", (c) => c.json({ cases: casesOf(c.get("user")), won: wonBack(uid(c)) }));
@@ -363,7 +363,7 @@ api.get("/settings", async (c) => {
     kind: u.kind, name: u.name, timezone: u.timezone, onSprite: config.onSprite, email: p.email, email_enabled: !!p.email_enabled, attach_documents: !!p.attach_documents, offsets: JSON.parse(p.offsets), muted_types: JSON.parse(p.muted_types),
     schedule: p.schedule, schedule_hour: p.schedule_hour, schedule_minute: p.schedule_minute, schedule_paused: !!p.schedule_paused, automation: auto,
     account: owner ? accountView(u) : null,
-    connectors: owner ? { box: view(box), agentmail: view(mail), ...(config.gemini ? { gemini: view(gem) } : {}), deepgram: view(voice), openrouter: { state: !config.onSprite ? "unavailable" : router ? "connected" : "available" }, claude: view(claudeKey?.state === "connected" ? claudeKey : claudeOne) } : null,
+    connectors: owner ? { box: view(box), agentmail: view(mail), ...(config.gemini ? { gemini: view(gem) } : {}), cloudflare: { state: !config.onSprite ? "unavailable" : (await usesCloudflare(fresh)) ? "connected" : "available" }, deepgram: view(voice), openrouter: { state: !config.onSprite ? "unavailable" : router ? "connected" : "available" }, claude: view(claudeKey?.state === "connected" ? claudeKey : claudeOne) } : null,
     memories: all("SELECT id, text, created_at FROM memories WHERE user_id=? ORDER BY created_at DESC", u.id),
   });
 });

@@ -20,7 +20,7 @@ Hand your Elf a receipt, bill, warranty or subscription. It reads the document, 
 
 To see it work alone, close the browser and come back after the next hourly check. **Activity** shows what it did while you were away.
 
-The AI is live in the demo, so use sample papers only. All visitors share a small free daily allowance. When it runs out, the sample papers and the suggested laptop and headphones questions open results saved from an earlier real run, and say so. The demo's cases are labelled simulations. Email, voice, the wake-up times and account settings show a "Demo only" message.
+The AI is live in the demo, so use sample papers only. All visitors share free daily allowances. When they run out, the sample papers and the suggested laptop and headphones questions open results saved from an earlier real run, and say so. The demo's cases are labelled simulations. You can ask by voice and have answers read aloud, up to a small daily limit. Sending email, the wake-up times and account settings show a "Demo only" message.
 
 | Following a promised refund | Answers with references, by text or voice |
 |---|---|
@@ -57,8 +57,9 @@ Run on the live Sprite on 28 and 29 December 2026 (times in UTC), using fictiona
 | **A reply handled unattended** | The approved answer was sent. The Sprite then woke on schedule, read the new reply, recorded a GBP 229.00 refund as offered but not yet received, and emailed the owner, all in 11 seconds. The owner played the company | [13-unattended-reply.txt](docs/evidence/13-unattended-reply.txt) |
 | Voice | A spoken sample question was understood word for word, and a 516-character answer was ready to play in 3.6 seconds. That speech was computer-made. The owner then asked a question aloud in the live app, got the right two deadlines in 9 seconds, and reported that the answer was read to them. They reported that voice worked on their phone too | [14-voice.txt](docs/evidence/14-voice.txt) |
 | Password recovery | The owner confirmed a recovery email, asked for a reset link on a phone and chose a new password. Both emails arrived, and every earlier sign-in was closed | [15-password-reset.txt](docs/evidence/15-password-reset.txt) |
+| **Live AI for visitors** | Signed out, with OpenRouter's allowance used up, Cloudflare read a PDF and a photo-style receipt, answered from them with references and drafted a warranty claim in 10 seconds. The app asked for the backup's dates to be confirmed, and refused to send the email | [16-live-demo.txt](docs/evidence/16-live-demo.txt) |
 
-**Automated tests:** 94 pass (`npm test`). They use stand-ins for the AI and the connectors.
+**Automated tests:** 110 pass (`npm test`). They use stand-ins for the AI and the connectors.
 
 ## Limits
 
@@ -78,7 +79,7 @@ Browser ──► http service (src/server.ts) ──┐
 Sprites Automation ──► src/agent/run.ts ───┘
    wakes the Sprite        one "shift"
                                 │
-                                └──► Sprites connectors: OpenRouter, Box, AgentMail, Deepgram
+                                └──► Sprites connectors: OpenRouter, Cloudflare, Box, AgentMail, Deepgram
 ```
 
 - **The agent does not depend on the web app.** The automation starts `src/agent/run.ts` as its own process.
@@ -91,6 +92,7 @@ Sprites Automation ──► src/agent/run.ts ───┘
 | Connector | Used for |
 |---|---|
 | OpenRouter (custom API) | Reading documents, answering questions, wording drafts |
+| Cloudflare Workers AI (custom API) | The backup when OpenRouter is busy or its daily allowance is used up |
 | Box | Filing a copy of each document, and collecting files dropped in an "Inbox" folder |
 | AgentMail | Reminder emails, messages you have approved, and the replies to them |
 | Deepgram | Turning a spoken question into text, and reading answers aloud. Every request opts out of model training, and the app doesn't keep recordings |
@@ -100,6 +102,8 @@ Sprites Automation ──► src/agent/run.ts ───┘
 **OpenRouter** does the work, with Particle AI's free `particle-ai/particle-1:free` (change with `ELF_OPENROUTER_MODEL`). When that is busy, OpenRouter passes the request to NVIDIA's free `nvidia/nemotron-3.5-super-vl:free` (`ELF_OPENROUTER_BACKUP`). Free models may keep and train on what they are sent, so your OpenRouter privacy settings must allow that. Use sample documents only; the app shows a warning. PDFs are turned into text by OpenRouter's Cloudflare converter first, so a scanned PDF with no text in it can't be read. Photos can.
 
 Without credit, OpenRouter allows 50 free requests a day. A document takes one, a question two to five. If your account allows more, set `ELF_OPENROUTER_DAILY`.
+
+**Cloudflare Workers AI** is the last backup, with `@cf/google/gemma-4-26b-a4b-it` (`ELF_CLOUDFLARE_MODEL`) and its own 10,000 free neurons a day. Cloudflare says it doesn't train on what it is sent. It answers questions and writes drafts well, but in tests it missed return windows and treated an unclear date as certain. So it reads a paper only when the usual AI can't, every date it reads needs your confirmation, and the page says a backup read it. The owner's papers wait for one more try with OpenRouter first, and it never reads a company's reply.
 
 **Gemini** is off. Its free tier can't be offered to people in the UK, the EEA or Switzerland. With a paid key, add its connector and set `ELF_GEMINI=1` and `ELF_GEMINI_PAID=1` to use it as a backup. The earlier tests above that name Gemini were run before it was switched off.
 
@@ -136,7 +140,7 @@ bash scripts/deploy.sh use-elf-on-duty
 
 The script builds the app, copies it over, starts the `http` service and leaves existing data alone. The app then creates its own hourly `elf-shift` automation.
 
-1. In the Fly dashboard, open **Sprites → Connectors**, add OpenRouter (as a **Custom API** with the base URL `https://openrouter.ai/api`), Box, AgentMail and, for voice, Deepgram, and give the `use-elf-on-duty` Sprite access to each.
+1. In the Fly dashboard, open **Sprites → Connectors**, add OpenRouter (as a **Custom API** with the base URL `https://openrouter.ai/api`) and, as an optional backup, Cloudflare (a **Custom API** with `https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai`), Box, AgentMail and, for voice, Deepgram, and give the `use-elf-on-duty` Sprite access to each.
 2. Create your one-time owner link, using your Sprite's own URL:
 
    ```bash
@@ -147,10 +151,11 @@ The script builds the app, copies it over, starts the `http` service and leaves 
 
 The URL is private to your Fly organization by default. Making it public lets anyone try the demo. Demo workspaces are separate from yours, can't send email or reach Box, and are removed after 3 days.
 
-**The public demo uses the AI live, within limits.** Visitors and the owner share one OpenRouter allowance, so every request is counted. Each demo gets up to 15 a day, all demos together 70% of the allowance, and visitors stop when 90% of it is gone, which keeps some for the owner. After that, the sample papers and suggested laptop and headphones questions open results recorded from an earlier real run, labelled as saved. Visitors see every feature except the connections. The parts that need the owner's account, such as email and voice, show a "Demo only" pop-up, and the server refuses them too.
+**The public demo uses the AI live, within limits.** Visitors and the owner share one OpenRouter allowance, so every request is counted. Each demo gets up to 15 a day, all demos together 70% of the allowance, and visitors stop when 90% of it is gone, which keeps some for the owner. Cloudflare's allowance is shared out the same way and is used next. After that, the sample papers and suggested laptop and headphones questions open results recorded from an earlier real run, labelled as saved. Visitors see every feature except the connections. The parts that need the owner's account, such as sending email, show a "Demo only" pop-up, and the server refuses them too.
 
 - To show visitors saved results only, set `ELF_DEMO_LIVE_AI=0`.
 - To record those results again, run `scripts/record-demo.ts` (instructions are in the file).
+- Visitors' voice use is capped at 30 minutes of recordings and 20,000 characters read aloud a day, all together (`voice` in `src/config.ts`).
 - The app asks search engines not to list it.
 
 ## Short public address (optional)

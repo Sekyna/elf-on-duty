@@ -2,7 +2,7 @@ import { all, get, newId, now, run, tx } from "./db.ts";
 import { config } from "./config.ts";
 import { log } from "./activity.ts";
 import { cleanName, deleteFile, readFile, saveFile, UserError } from "./storage.ts";
-import { extract, normalise, validate } from "./ai/extract.ts";
+import { askAboutDates, extract, normalise, validate } from "./ai/extract.ts";
 import { AiError } from "./ai/client.ts";
 import { forVisitor, savedOnly, savedReading } from "./ai/saved.ts";
 import { formatDate, today } from "./dates.ts";
@@ -65,25 +65,28 @@ export async function processDocument(user: User, id: string): Promise<boolean> 
   const before = getDoc(user.id, id)?.error;
   const doc = get<Doc>("UPDATE documents SET status='processing', claimed_at=?, attempts=attempts+1, error=NULL WHERE id=? AND user_id=? AND status='queued' RETURNING *", now(), id, user.id);
   if (!doc) return false;
-  const visitor = user.kind === "demo"; let saved = savedOnly(user);
+  const visitor = user.kind === "demo"; let saved = savedOnly(user), backup = false;
+  // The backup AI is less accurate. Samples have a saved reading instead, and the owner's papers wait for one more try first.
+  const mayBackUp = visitor ? doc.source !== "sample" : !!before;
   if (!before) log(user.id, "reading", `${saved ? "Opening the saved reading of" : "Reading"} "${doc.title}".`, { status: "working", documentId: id });
   try {
-    const raw = saved ? savedReading(user, doc) : await extract(user, doc.mime, readFile(doc.file), id).catch((e) => {
+    const raw = saved ? savedReading(user, doc) : await extract(user, doc.mime, readFile(doc.file), id, mayBackUp ? () => { backup = true; } : undefined).catch((e) => {
       if (!visitor || doc.source !== "sample" || !(e instanceof AiError)) throw e;
       log(user.id, "reading", "The live AI couldn't read this one just now, so I'm using a reading saved from an earlier real run.", { documentId: id });
       saved = true; return savedReading(user, doc);
     });
-    const fields = validate(raw, today(user.timezone));
+    const checked = validate(raw, today(user.timezone)), fields = backup ? askAboutDates(checked) : checked;
     if (!getDoc(user.id, id)) return false; // deleted while being read
     tx(() => {
-      run("UPDATE documents SET status='ready', doc_type=?, title=?, summary=?, body_text=?, processed_at=?, claimed_at=NULL WHERE id=?",
-        raw.doc_type, raw.title.trim().slice(0, 120) || doc.title, raw.summary.slice(0, 800), raw.text.slice(0, 12_000), now(), id);
+      run("UPDATE documents SET status='ready', doc_type=?, title=?, summary=?, body_text=?, processed_at=?, claimed_at=NULL, read_by_backup=? WHERE id=?",
+        raw.doc_type, raw.title.trim().slice(0, 120) || doc.title, raw.summary.slice(0, 800), raw.text.slice(0, 12_000), now(), backup ? 1 : 0, id);
       writeFields(id, fields, "ai");
       const fresh = getDoc(user.id, id)!;
       reindex(fresh);
       const good = fields.filter((f) => f.status === "ok"), unsure = fields.filter((f) => f.status === "uncertain");
       log(user.id, "extracted", `${saved ? "Opened the saved reading of" : "Read"} "${fresh.title}": found ${good.slice(0, 4).map((f) => FIELD_LABELS[f.key]).join(", ") || "no clear details"}${good.length > 4 ? ` and ${good.length - 4} more` : ""}.`, { documentId: id });
       if (unsure.length) log(user.id, "uncertain", `Not sure about the ${unsure.map((f) => FIELD_LABELS[f.key]).join(", ")} on "${fresh.title}". Please check.`, { status: "attention", documentId: id });
+      if (backup) log(user.id, "uncertain", `My backup AI read "${fresh.title}", and it can miss a date. Please compare it with the original.`, { status: "attention", documentId: id });
       settle(fresh);
     });
   } catch (e) {

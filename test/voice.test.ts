@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 
 /** Stands in for Deepgram. It proves what the app sends and refuses, not how well speech is understood. */
-const hits: { url: string; type: string; body: Buffer }[] = []; let words = "What is due this week?", broken = false;
+const hits: { url: string; type: string; body: Buffer }[] = []; let words = "What is due this week?", broken = false, seconds = 5;
 const srv = http.createServer(async (req, res) => {
   const ch: Buffer[] = []; for await (const c of req) ch.push(c as Buffer);
   const json = (s: number, j: unknown) => { res.writeHead(s, { "content-type": "application/json" }); res.end(JSON.stringify(j)); };
@@ -13,7 +13,7 @@ const srv = http.createServer(async (req, res) => {
   hits.push({ url: req.url!, type: req.headers["content-type"] ?? "", body: Buffer.concat(ch) });
   if (broken) return json(401, { err_msg: "secret detail" });
   if (req.url!.includes("/speak")) { res.writeHead(200, { "content-type": "audio/mpeg" }); return res.end(`mp3:${JSON.parse(hits.at(-1)!.body.toString()).text.length};`); }
-  json(200, { results: { channels: [{ alternatives: [{ transcript: words }] }] } });
+  json(200, { metadata: { duration: seconds }, results: { channels: [{ alternatives: [{ transcript: words }] }] } });
 });
 await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${(srv.address() as any).port}`;
@@ -54,8 +54,14 @@ test("silence, other files and long recordings are refused kindly", async () => 
 test("a Deepgram problem doesn't show its details", async () => {
   broken = true; for (const r of [await clip(owner), await say(owner, "Hello")]) { assert.equal(r.status, 502); assert.doesNotMatch(await r.text(), /secret|401/); } broken = false;
 });
-test("visitors and strangers never reach Deepgram", async () => {
-  const n = hits.length; assert.equal((await me(visitor)).voice, false);
-  for (const r of [await clip(visitor), await say(visitor, "Hello")]) { assert.equal(r.status, 403); assert.equal((await r.json() as any).demoOnly, true); }
-  assert.equal((await clip("")).status, 401); assert.equal((await say("", "Hello")).status, 401); assert.equal(hits.length, n);
+test("visitors can use voice, up to a small daily amount, and strangers can't", async () => {
+  const { all, run } = await import("../src/db.ts"), row = () => all<any>("SELECT seconds, chars FROM voice_usage")[0];
+  assert.equal((await me(visitor)).voice, true); seconds = 7.2; assert.equal((await clip(visitor)).status, 200); assert.equal(row().seconds, 10);
+  seconds = 42; assert.equal((await clip(visitor)).status, 200); assert.equal(row().seconds, 52); assert.equal((await say(visitor, "Hello")).status, 200); assert.equal(row().chars, 6);
+  let n = hits.length; assert.equal((await clip(visitor, new Uint8Array(1_300_000))).status, 413); assert.equal((await say(visitor, "word ".repeat(900))).status, 429);
+  run("UPDATE voice_usage SET seconds=290"); assert.equal((await clip(visitor)).status, 429);
+  run("DELETE FROM voice_usage"); const many = await Promise.all(Array.from({ length: 9 }, () => clip(visitor))); assert.equal(many.filter((r) => r.status === 200).length <= 6, true);
+  run("DELETE FROM voice_usage"); const other = await enter("/demo", { timezone: "UTC" }), id = all<any>("SELECT id FROM users WHERE kind='demo' ORDER BY rowid DESC LIMIT 1")[0].id; run("INSERT INTO voice_usage VALUES (?,?,1790,19999)", id, new Date().toISOString().slice(0, 10));
+  n = hits.length; assert.equal((await clip(visitor)).status, 429); assert.equal((await say(visitor, "Hello")).status, 429); assert.ok(other);
+  assert.equal((await clip("")).status, 401); assert.equal((await say("", "Hello")).status, 401); assert.equal(hits.length, n); assert.equal((await clip(owner)).status, 200);
 });
