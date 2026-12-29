@@ -113,6 +113,13 @@ test("a promised date is tracked, survives a thank you, and is asked about once 
   assert.equal(out.filter((o) => /GBP 229\.00 from Auralis was due/.test(o.body.text)).length, 1, "one overdue reminder");
   settleCase(owner, start.id, { outcome: "refunded", amount: "229.00", currency: "GBP" }); assert.equal(promise().status, "completed"); keepWaiting(owner, start.id); settleCase(owner, start.id, { outcome: "declined" });
 });
+test("the chat is told where drafts stand now, not where they stood when it wrote them", async () => {
+  const { earlier, standing } = await import("../src/ai/chat.ts"), id = claim("help@another.example"), say = (role: string, text: string, action: string | null) => run("INSERT INTO chat_messages(user_id,role,text,action_id,created_at) VALUES (?,?,?,?,?)", owner.id, role, text, action, now());
+  say("user", "Draft a claim", null); say("assistant", "You can approve the draft below.", id);
+  assert.match(earlier(owner).at(-1)!.text, /still waiting for approval/); assert.equal(standing(owner).drafts_waiting_for_approval.length, 1);
+  await approve(id); assert.match(earlier(owner).at(-1)!.text, /approved and sent/); assert.equal(standing(owner).drafts_waiting_for_approval.length, 0);
+  assert.equal(standing(owner).cases.filter((c) => c.status === "waiting for the company").length >= 1, true); run("DELETE FROM cases WHERE email='help@another.example'"); run("DELETE FROM chat_messages");
+});
 test("only an agreement with a printed date is a promise", () => {
   const p = (verdict: string, text: string, quote: string, date = "2027-01-08") => checkReading({ ...blank, verdict, they_answer_by: { date, quote } } as any, text, "2026-12-29", "2026-12-29").promise;
   assert.equal(p("accepted", "We will refund by 8 January.", "by 8 January")!.certain, true); assert.equal(p("accepted", "We will refund by Friday.", "by Friday", "2027-01-01")!.certain, false);

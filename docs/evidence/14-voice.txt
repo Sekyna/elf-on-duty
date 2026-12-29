@@ -20,4 +20,8 @@ A person speaking, in the live app on the computer layout
   22:15:44  Answer: two open deadlines, the headphones return window (30 December, calculated from the receipt) and the GBP 229.00 refund promised by 8 January 2027. Both match the deadlines list.
   The owner reported that Listen then read the answer aloud. The app keeps no recordings, so what was said can't be compared word for word.
 
-Not covered here: voice confirmed on a phone.
+On a phone
+  22:20:59  The owner asked: "Thank you for the reminder. Is there anything else I should know?"
+  22:21:06  Answered. The owner reported that voice worked on the phone too, and sent a screenshot of the conversation.
+  The answer itself had a mistake: it said the return request had not been sent, going by an old message in the chat. It had been sent and the refund agreed.
+  Fixed afterwards: the chat is now given the current state of drafts and cases with every question. Asked the same question again on a copy of the data, the real AI no longer said it. Asked "Has my return request been sent?", it said yes and gave the refund date.
