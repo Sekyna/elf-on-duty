@@ -22,6 +22,8 @@ export const config = {
   /** True when running inside a Fly.io Sprite (the platform mounts /.fly). */
   onSprite: fs.existsSync("/.fly/bin") || process.env.ELF_ON_SPRITE === "1",
   gateway: process.env.ELF_GATEWAY ?? "http://sprite.internal/v1/gateway",
+  /** The address to put in account emails, when people reach the app through a forwarder. Otherwise, the one the owner was signed in at. */
+  publicUrl: process.env.ELF_PUBLIC_URL?.replace(/\/$/, "") || null as string | null,
   automationName: "elf-shift",
   maxUploadBytes: 15 * 1024 * 1024,
   maxDocsPerUser: 1000,

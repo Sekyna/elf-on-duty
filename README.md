@@ -56,12 +56,13 @@ Run on the live Sprite on 28 and 29 December 2026 (times in UTC), using fictiona
 | A case by real email | An approved return request was sent. The reply was read in a check started by hand, its date was tracked and an answer was drafted for approval. The owner played the company | [12-real-reply.txt](docs/evidence/12-real-reply.txt) |
 | **A reply handled unattended** | The approved answer was sent. The Sprite then woke on schedule, read the new reply, recorded a GBP 229.00 refund as offered but not yet received, and emailed the owner, all in 11 seconds. The owner played the company | [13-unattended-reply.txt](docs/evidence/13-unattended-reply.txt) |
 | Voice | A spoken sample question was understood word for word, and a 516-character answer was ready to play in 3.6 seconds. That speech was computer-made. The owner then asked a question aloud in the live app, got the right two deadlines in 9 seconds, and reported that the answer was read to them. They reported that voice worked on their phone too | [14-voice.txt](docs/evidence/14-voice.txt) |
+| Password recovery | The owner confirmed a recovery email, asked for a reset link on a phone and chose a new password. Both emails arrived, and every earlier sign-in was closed | [15-password-reset.txt](docs/evidence/15-password-reset.txt) |
 
-**Automated tests:** 93 pass (`npm test`). They use stand-ins for the AI and the connectors.
+**Automated tests:** 94 pass (`npm test`). They use stand-ins for the AI and the connectors.
 
 ## Limits
 
-- **Not tested yet:** real photos of paper documents, a promised date passing for real, a follow-up after five quiet days, and confirming a recovery email or resetting the password by real email.
+- **Not tested yet:** real photos of paper documents, a promised date passing for real, and a follow-up after five quiet days.
 - **Companies were played by the owner.** No real company has replied to it yet.
 - **AI can misread a document.** Check dates, amounts and drafts against the original. The Elf asks when a detail is unclear, and it never makes payments.
 - **Use sample papers only on the free AI plans.** The services may use what they are sent.
@@ -154,7 +155,7 @@ The URL is private to your Fly organization by default. Making it public lets an
 
 ## Short public address (optional)
 
-`forwarder/` is a small Fly app that passes requests from `use-elf-on-duty.fly.dev` to the Sprite. It holds no data or secrets. It needs the Sprite's URL to be public.
+`forwarder/` is a small Fly app that passes requests from `use-elf-on-duty.fly.dev` to the Sprite. It holds no data or secrets. It needs the Sprite's URL to be public. Put `ELF_PUBLIC_URL=https://use-elf-on-duty.fly.dev` in a file called `.env.deploy` and deploy again, so links in account emails use the short address.
 
 ```bash
 fly sprites config update use-elf-on-duty --url-auth public

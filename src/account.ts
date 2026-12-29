@@ -2,6 +2,7 @@ import { get, getMeta, now, run, setMeta, tx } from "./db.ts";
 import { checkPassphrase, hashPassphrase, limited, randomToken, sha } from "./auth.ts";
 import { mailReady, sendMail } from "./connectors/agentmail.ts";
 import { log } from "./activity.ts";
+import { config } from "./config.ts";
 import { UserError } from "./storage.ts";
 import type { User } from "./types.ts";
 
@@ -22,8 +23,8 @@ const find = (t: string, kind: Kind) => get<Token>("SELECT user_id, email FROM a
 /** Uses a link up. Of two simultaneous tries, only one gets it. */
 const claim = (t: string, kind: Kind) => get<Token>("DELETE FROM account_tokens WHERE token_hash=? AND kind=? AND expires_at > ? RETURNING user_id, email", sha(t), kind, now());
 
-/** Links use the address the owner was signed in at, never one taken from an anonymous request, which could be forged. */
-const link = (page: string, token: string) => `${getMeta("account_origin")}/${page}#${token}`;
+/** Links use the configured public address, or the address the owner was signed in at, never one taken from an anonymous request, which could be forged. */
+const link = (page: string, token: string) => `${config.publicUrl ?? getMeta("account_origin")}/${page}#${token}`;
 const tell = (to: string, subject: string, lines: string[]) => sendMail({ to, subject, text: [...lines, "", "Your Elf"].join("\n") });
 const quietly = (p: Promise<unknown>) => void p.catch((e) => console.error("account email failed:", (e as Error).message));
 

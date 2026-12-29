@@ -70,3 +70,11 @@ test("changing the password keeps this device and signs out the others", async (
 test("visitors have no account to change", async () => {
   const v = `elf_session=${createSession(createUser("demo", "Vee", "UTC")).token}`; assert.equal((await send("PUT", "/account", { current: "x", username: "vee", recovery_email: "" }, v)).status, 403); assert.equal(((await (await send("GET", "/settings", undefined, v)).json()) as any).account, null);
 });
+test("account links use the public address when one is set", async () => {
+  const { config } = await import("../src/config.ts"), n = mails.length, real = Date.now, who = get<any>("SELECT username u FROM users WHERE id=?", owner.id).u;
+  run("UPDATE users SET recovery_email='sam@home.example' WHERE id=?", owner.id);
+  config.publicUrl = "https://short.test"; Date.now = () => real() + 2 * 3_600_000; // past the hourly limit on reset emails
+  try { await send("POST", "/forgot", { who }); await settle(); } finally { config.publicUrl = null; Date.now = real; }
+  const sent = mails.slice(n).filter((m) => /^Reset/.test(m.subject)); // an earlier notice can arrive late
+  assert.equal(sent.length, 1); assert.match(sent[0].text, /https:\/\/short\.test\/reset#\S+/);
+});
