@@ -2,12 +2,15 @@ import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../api.ts";
 import { Link } from "../ui.tsx";
 
-/** Where people can write to the owner. While this is null, the pages say there is no public address yet. */
-const CONTACT: string | null = null;
+/** Set to true once the GitHub repository is public and private vulnerability reporting is on. Until then these links would not open. */
+const REPO_PUBLIC: boolean = false;
+const REPO = "https://github.com/Sekyna/elf-on-duty";
 
-const Contact = ({ about }: { about: string }) => CONTACT
-  ? <p>Write to <a data-demo-ok href={`mailto:${CONTACT}?subject=${encodeURIComponent(about)}`}>{CONTACT}</a>.</p>
-  : <p>There's no public contact address yet. For now, tell the person who shared this app with you.</p>;
+const Contact = ({ security = false }: { security?: boolean }) => !REPO_PUBLIC
+  ? <p>There's no public place to report this yet. For now, tell the person who shared this app with you.</p>
+  : security
+    ? <p>Use the <a href={`${REPO}/security/advisories/new`} target="_blank" rel="noreferrer">private report form on GitHub</a>. Only the owner can see it. You need a GitHub account.</p>
+    : <p>Open an issue on <a href={`${REPO}/issues`} target="_blank" rel="noreferrer">the GitHub issues page</a>. Issues are public, so leave out private details. You need a GitHub account.</p>;
 
 function Status() {
   const [state, setState] = useState<"checking" | "up" | "down">("checking"), [at, setAt] = useState("");
@@ -27,7 +30,7 @@ const PAGES: Record<string, { label: string; title: string; body: () => ReactNod
     <h2>Trying the demo</h2><p>Choose Try the demo, hand over the sample receipt and warranty on Home, then pick a question in Ask your Elf. Anything that would add, change or send something shows a "Demo only" message.</p>
     <h2>Starting over</h2><p>Open Settings and choose Start the demo again. You get a fresh set of sample papers.</p>
     <h2>Getting an account</h2><p>Sign-ups aren't open yet. For now, only the owner has an account.</p>
-    <h2>Still stuck?</h2><Contact about="Elf on Duty: help" /></> },
+    <h2>Still stuck?</h2><Contact /></> },
   "/status": { label: "System status", title: "System status", body: () => <Status /> },
   "/terms": { label: "Terms of use", title: "Terms of use", body: () => <>
     <p>Elf on Duty is a personal project made for a hackathon. By using it, you agree to the points below.</p>
@@ -38,7 +41,7 @@ const PAGES: Record<string, { label: string; title: string; body: () => ReactNod
   "/security": { label: "Report a security issue", title: "Report a security issue", body: () => <>
     <p>If you find a way to see someone else's papers, get past the demo limits or make the app send something it shouldn't, please report it privately before telling anyone else.</p>
     <h2>What to include</h2><p>The page you were on, the steps you took and what happened. Leave out passwords and private documents.</p>
-    <h2>Where to send it</h2><Contact about="Elf on Duty: security issue" /></> },
+    <h2>Where to send it</h2><Contact security /></> },
   "/privacy": { label: "Privacy", title: "Privacy", body: () => <>
     <h2>If you're trying the demo</h2><p>You don't give a name or an email address. The app creates a private workspace with sample papers and keeps your timezone, so dates are right, and what you do in that workspace. It's deleted after about three days without use.</p>
     <p>Demo answers were saved earlier, so nothing you do in the demo is sent to an AI service, and the demo sends no email.</p>
