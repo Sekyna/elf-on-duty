@@ -1,0 +1,18 @@
+Voice through the Deepgram connector, 29 December 2026 (UTC)
+Run on the live Sprite with the app's own code. The speech was made by Deepgram's own voice, not recorded from a person.
+
+Speech to text
+  The app's mic button recorded a spoken sample in a desktop browser (webm, 33 KB). The microphone input was simulated.
+  Said:  Can I still return my headphones?
+  Heard: "Can I still return my headphones?"  70 ms
+
+Text to speech
+  516 characters    3 pieces   3.6 s
+  2580 characters  15 pieces   7.0 s
+  The 516-character answer was turned back into text, and all 6 sentences were there.
+
+Public demo
+  visitor transcribe 403 demoOnly   signed out 401
+  visitor speak      403 demoOnly   signed out 401
+
+Not covered here: a person speaking into a phone.

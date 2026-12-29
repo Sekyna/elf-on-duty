@@ -118,3 +118,4 @@ dialog { border: 0; padding: 0; border-radius: 20px; width: min(480px, calc(100v
 @media (max-width: 640px) { .case { grid-template-columns: 46px minmax(0, 1fr); } .case-side { grid-column: 2; display: flex; flex-wrap: wrap; justify-content: flex-start; } }
 .savegap { margin-top: 14px; }
 @media (max-width: 640px) { .enter { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } .enter > :first-child { grid-column: 1 / -1; } }
+.mic[data-on=true] { background: #f6e0d8; color: var(--brick); }

@@ -4,6 +4,7 @@ import type { Me } from "../main.tsx";
 import { api, changed } from "../api.ts";
 import { Elf } from "../Elf.tsx";
 import { DocChip, toast } from "../ui.tsx";
+import { ListenButton, MicButton } from "../voice.tsx";
 import { DraftCard } from "./Draft.tsx";
 
 const IDEAS = ["What should I know about my laptop?", "Can I still return my headphones?", "What's due this week?", "How much did I spend on electronics?", "What documents am I missing?", "Draft a warranty claim for my television"];
@@ -15,7 +16,7 @@ function Text({ text, refs }: { text: string; refs: any[] }) {
   flush(); return <>{out}</>;
 }
 export function AskPage({ me }: { me: Me }) {
-  const [msgs, setMsgs] = useState<any[] | null>(null), [text, setText] = useState(""), [steps, setSteps] = useState<string[]>([]), [busy, setBusy] = useState(false), end = useRef<HTMLDivElement>(null);
+  const [msgs, setMsgs] = useState<any[] | null>(null), [text, setText] = useState(""), [steps, setSteps] = useState<string[]>([]), [busy, setBusy] = useState(false), end = useRef<HTMLDivElement>(null), voice = me.voice || !!me.savedQuestions;
   useEffect(() => { api("/chat").then((d) => setMsgs(d.messages)).catch((e) => { setMsgs([]); toast(e.message, true); }); }, []);
   useEffect(() => { end.current?.scrollIntoView({ block: "end", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [msgs, steps]);
   const send = async (q: string) => {
@@ -35,10 +36,10 @@ export function AskPage({ me }: { me: Me }) {
     <header className="page between"><div><h1>Ask your Elf</h1><p>{me.savedQuestions ? "Pick a question to see how it answers." : "It looks in your documents before it answers."}</p></div>{!!msgs?.length && !busy && <button className="textbtn" onClick={() => api("/chat", { method: "DELETE" }).then(() => setMsgs([]))}>Clear conversation</button>}</header>
     <div className="thread" aria-live="polite">
       {msgs?.length === 0 && !busy && <div className="starters" data-demo-ok><Elf size={120} /><h2>What would you like to know?</h2><div>{(me.savedQuestions ?? IDEAS).filter((i) => me.kind === "demo" || !/laptop|headphones|television/.test(i)).map((i) => <button key={i} onClick={() => send(i)}>{i}</button>)}</div></div>}
-      {msgs?.map((m) => m.role === "user" ? <div key={m.id} className="msg me"><p>{m.text}</p></div> : <div key={m.id} className={`msg elf-says${m.bad ? " bad" : ""}`}><Elf size={40} mood={m.bad ? "attention" : "on_duty"} /><div><Text text={m.text} refs={m.refs} />{m.refs.length > 0 && <ol className="refs">{m.refs.map((r: any, i: number) => <li key={r.id}><span>{i + 1}</span><DocChip id={r.id} title={r.title} type={r.doc_type} /></li>)}</ol>}{m.action && <DraftCard demo={!!me.savedQuestions} action={m.action} />}</div></div>)}
+      {msgs?.map((m) => m.role === "user" ? <div key={m.id} className="msg me"><p>{m.text}</p></div> : <div key={m.id} className={`msg elf-says${m.bad ? " bad" : ""}`}><Elf size={40} mood={m.bad ? "attention" : "on_duty"} /><div><Text text={m.text} refs={m.refs} />{m.refs.length > 0 && <ol className="refs">{m.refs.map((r: any, i: number) => <li key={r.id}><span>{i + 1}</span><DocChip id={r.id} title={r.title} type={r.doc_type} /></li>)}</ol>}{voice && !m.bad && <div><ListenButton text={m.text} /></div>}{m.action && <DraftCard demo={!!me.savedQuestions} action={m.action} />}</div></div>)}
       {busy && <div className="msg elf-says"><Elf size={40} mood="working" /><div className="steps">{steps.length ? steps.map((s, i) => <p key={i} data-now={i === steps.length - 1}>{s}</p>) : <p data-now>Thinking</p>}</div></div>}<div ref={end} />
     </div>
     {me.savedQuestions ? <div className="saved-asks" data-demo-ok><p>These answers were saved from an earlier real run with Google Gemini, with dates updated for today.</p>{!!msgs?.length && <div>{me.savedQuestions.map((q) => <button key={q} className="btn" disabled={busy} onClick={() => send(q)}>{q}</button>)}</div>}</div> : null}
-    <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(text); }}><textarea rows={1} aria-label="Your question" placeholder="Ask about a receipt, bill or warranty" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); } }} /><button className="btn primary" disabled={!me.savedQuestions && (busy || !text.trim())} aria-label="Send"><SendHorizontal size={18} /></button></form>
+    <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(text); }}><textarea rows={1} aria-label="Your question" placeholder="Ask about a receipt, bill or warranty" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); } }} />{voice && <MicButton disabled={busy && !me.savedQuestions} onText={(t) => setText((old) => `${old.trim()} ${t}`.trim().slice(0, 2000))} />}<button className="btn primary" disabled={!me.savedQuestions && (busy || !text.trim())} aria-label="Send"><SendHorizontal size={18} /></button></form>
   </div>;
 }

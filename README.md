@@ -12,7 +12,7 @@ Hand your Elf a receipt, bill, warranty or subscription. It reads the document, 
 - **Remembers** everything in SQLite on the Sprite's disk, and links related documents, such as a receipt and its warranty.
 - **Watches** return windows, bills, renewals and warranties. Each date says whether it was printed on the document, calculated or unconfirmed.
 - **Wakes itself** with a Sprites Automation, checks every deadline, and records what it did.
-- **Answers questions** from your documents, with references.
+- **Answers questions** from your documents, with references. You can ask by voice and have the answer read aloud.
 - **Drafts** return requests and warranty claims. Nothing is sent to a company until you approve it, and it never makes payments.
 - **Follows the case.** After you approve an email to a company, it checks for a reply every time it wakes. It tells you what the reply means, tracks any date in it and drafts your answer. If they promise something by a date, such as a refund, it tracks that too and reminds you to check it arrived. If the company stays quiet for five days, it drafts a reminder. Follow-ups need your approval too, and only money you confirm counts as recovered.
 
@@ -24,7 +24,7 @@ Browser ──► http service (src/server.ts) ──┐
 Sprites Automation ──► src/agent/run.ts ───┘
    wakes the Sprite        one "shift"
                                 │
-                                └──► Sprites connectors: OpenRouter, Gemini, Box, AgentMail
+                                └──► Sprites connectors: OpenRouter, Gemini, Box, AgentMail, Deepgram
 ```
 
 - **The agent does not depend on the web app.** The automation starts `src/agent/run.ts` as its own process.
@@ -40,6 +40,7 @@ Sprites Automation ──► src/agent/run.ts ───┘
 | Gemini | The backup when OpenRouter can't do a job, and the one that reads scans |
 | Box | Filing a copy of each document, and collecting files dropped in an "Inbox" folder |
 | AgentMail | Reminder emails, messages you have approved, and the replies to them |
+| Deepgram | Turning a spoken question into text, and reading answers aloud. Every request opts out of model training, and the app doesn't keep recordings |
 
 Deleting a document in the app leaves its copy in Box.
 
@@ -73,7 +74,7 @@ bash scripts/deploy.sh use-elf-on-duty
 
 The script builds the app, copies it over, starts the `http` service and leaves existing data alone. The app then creates its own hourly `elf-shift` automation.
 
-1. In the Fly dashboard, open **Sprites → Connectors**, add OpenRouter (as a **Custom API** with the base URL `https://openrouter.ai/api`), Gemini, Box and AgentMail, and give the `use-elf-on-duty` Sprite access to each.
+1. In the Fly dashboard, open **Sprites → Connectors**, add OpenRouter (as a **Custom API** with the base URL `https://openrouter.ai/api`), Gemini, Box, AgentMail and, for voice, Deepgram, and give the `use-elf-on-duty` Sprite access to each.
 2. Create your one-time owner link, using your Sprite's own URL:
 
    ```bash
@@ -117,12 +118,13 @@ Run on the live Sprite on 28 and 29 December 2026 (times in UTC), using fictiona
 | Reading company replies | Four made-up company emails were read correctly with the real AI, and an instruction hidden in one was ignored. No email was sent or received | [11-on-the-case.txt](docs/evidence/11-on-the-case.txt) |
 | A case by real email | An approved return request was sent. The reply was read in a check started by hand, its date was tracked and an answer was drafted for approval. The owner played the company | [12-real-reply.txt](docs/evidence/12-real-reply.txt) |
 | **A reply handled unattended** | The approved answer was sent. The Sprite then woke on schedule, read the new reply, recorded a GBP 229.00 refund as offered but not yet received, and emailed the owner, all in 11 seconds. The owner played the company | [13-unattended-reply.txt](docs/evidence/13-unattended-reply.txt) |
+| Voice | A spoken sample question was understood word for word, and a 516-character answer was ready to play in 3.6 seconds. The speech was computer-made | [14-voice.txt](docs/evidence/14-voice.txt) |
 
 Sleep is measured to within about 5 seconds.
 
-**Automated tests:** 85 pass (`npm test`). They use stand-ins for the AI and the connectors.
+**Automated tests:** 92 pass (`npm test`). They use stand-ins for the AI and the connectors.
 
-**Not tested yet:** real photos of paper documents, a follow-up after five quiet days, and confirming a recovery email or resetting the password by real email. The cases in the public demo are labelled simulations.
+**Not tested yet:** real photos of paper documents, a person's own voice on a phone, a promised date passing for real, a follow-up after five quiet days, and confirming a recovery email or resetting the password by real email. The cases in the public demo are labelled simulations.
 
 ## Models and data
 

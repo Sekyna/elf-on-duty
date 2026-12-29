@@ -17,7 +17,7 @@ import { ActivityPage } from "./pages/Activity.tsx";
 import { ConfirmPage, ResetPage, SignIn, USERNAME } from "./pages/Account.tsx";
 import { SettingsPage } from "./pages/Settings.tsx";
 
-export interface Me { kind: "owner" | "demo"; name: string; timezone: string; hasDocs: boolean; freeAi: boolean; savedQuestions: string[] | null }
+export interface Me { kind: "owner" | "demo"; name: string; timezone: string; hasDocs: boolean; freeAi: boolean; voice: boolean; savedQuestions: string[] | null }
 const NAV = [["/", "Home", House], ["/documents", "Documents", Files], ["/deadlines", "Deadlines", CalendarClock], ["/ask", "Ask your Elf", MessageCircle], ["/activity", "Activity", ActivityIcon], ["/settings", "Settings", Cog]] as const;
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 

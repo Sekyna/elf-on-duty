@@ -5,7 +5,7 @@ import { api, DEADLINE_LABEL, stamp, useApi } from "../api.ts";
 import { AccountPanel } from "./Account.tsx";
 import { Loading, useBusy } from "../ui.tsx";
 
-const CONNECT: Record<string, [string, string]> = { openrouter: ["OpenRouter", "Reads your documents and answers questions with Particle 1, a free model. Used first when connected"], gemini: ["Google Gemini", "The backup, and the one that reads scans"], claude: ["Claude", "Reads your documents and answers questions when neither of those is connected"], box: ["Box", "Keeps your originals, and collects files you drop in the inbox"], agentmail: ["AgentMail", "Sends your reminders and the emails you approve"] };
+const CONNECT: Record<string, [string, string]> = { openrouter: ["OpenRouter", "Reads your documents and answers questions with Particle 1, a free model. Used first when connected"], gemini: ["Google Gemini", "The backup, and the one that reads scans"], claude: ["Claude", "Reads your documents and answers questions when neither of those is connected"], deepgram: ["Deepgram", "Turns your spoken questions into text and reads answers aloud. Recordings aren't kept by this app"], box: ["Box", "Keeps your originals, and collects files you drop in the inbox"], agentmail: ["AgentMail", "Sends your reminders and the emails you approve"] };
 const STATE: Record<string, string> = { connected: "Connected", restricted: "Connected, but this Sprite isn't allowed to use it", available: "Not connected", unavailable: "Only available on a Sprite" };
 const zones: string[] = (Intl as any).supportedValuesOf?.("timeZone") ?? [];
 
