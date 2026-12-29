@@ -1,7 +1,7 @@
 import "./helpers.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-const { addMonths, isDate, localHourToUtc, today } = await import("../src/dates.ts");
+const { addMonths, isDate, localTimeToUtc, today } = await import("../src/dates.ts");
 const { validate, normalise } = await import("../src/ai/extract.ts");
 const { deriveDeadlines, bucketOf } = await import("../src/deadlines.ts");
 const { relate } = await import("../src/relations.ts");
@@ -29,10 +29,16 @@ test("today follows the person's timezone", () => {
   assert.equal(today("Europe/London", t), "2026-12-28"); assert.equal(today("Africa/Lagos", t), "2026-12-29"); assert.equal(today("America/Los_Angeles", t), "2026-12-28");
 });
 test("the daily shift keeps local time across daylight saving and half-hour zones", () => {
-  assert.equal(localHourToUtc(8, "Europe/London", new Date("2027-01-10T12:00:00Z")).hour, 8);
-  assert.equal(localHourToUtc(8, "Europe/London", new Date("2027-07-10T12:00:00Z")).hour, 7);
-  assert.equal(cronFor({ schedule: "daily", schedule_hour: 8 }, "Asia/Kolkata", new Date("2027-01-10T12:00:00Z")), "30 2 * * *");
-  assert.equal(cronFor({ schedule: "hourly", schedule_hour: 8 }, "UTC"), "0 * * * *");
+  assert.equal(localTimeToUtc(8, 0, "Europe/London", new Date("2027-01-10T12:00:00Z")).hour, 8);
+  assert.equal(localTimeToUtc(8, 0, "Europe/London", new Date("2027-07-10T12:00:00Z")).hour, 7);
+  assert.equal(cronFor({ schedule: "daily", schedule_hour: 8, schedule_minute: 0 }, "Asia/Kolkata", new Date("2027-01-10T12:00:00Z")), "30 2 * * *");
+  assert.equal(cronFor({ schedule: "hourly", schedule_hour: 8, schedule_minute: 0 }, "UTC"), "0 * * * *");
+});
+test("the wake-up time can be any minute, in the person's own timezone", () => {
+  const c = (schedule: "daily" | "six_hours", h: number, m: number, tz: string, at = "2027-01-10T12:00:00Z") => cronFor({ schedule, schedule_hour: h, schedule_minute: m }, tz, new Date(at));
+  assert.equal(c("daily", 7, 25, "Africa/Lagos"), "25 6 * * *"); assert.equal(c("daily", 0, 5, "Africa/Lagos"), "5 23 * * *"); assert.equal(c("daily", 7, 25, "Asia/Kathmandu"), "40 1 * * *");
+  assert.equal(c("six_hours", 7, 25, "Africa/Lagos"), "25 0,6,12,18 * * *"); assert.equal(c("daily", 7, 25, "Europe/London", "2027-07-10T12:00:00Z"), "25 6 * * *");
+  assert.equal(c("daily", 1, 30, "Europe/London", "2027-03-27T12:00:00Z"), "30 0 * * *", "a time skipped by the clock change uses the next real one");
 });
 test("impossible or contradictory readings become questions, not facts", () => {
   const f = Object.fromEntries(validate(raw([

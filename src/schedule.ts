@@ -3,7 +3,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { config } from "./config.ts";
 import { get } from "./db.ts";
-import { localHourToUtc } from "./dates.ts";
+import { localTimeToUtc } from "./dates.ts";
 import type { Prefs, User } from "./types.ts";
 
 const exec = promisify(execFile);
@@ -12,11 +12,12 @@ const spriteEnv = async (...args: string[]) =>
 
 export interface Automation { cron: string | null; enabled: boolean; next: string | null; last: string | null; lastError: string | null }
 
-export function cronFor(p: Pick<Prefs, "schedule" | "schedule_hour">, timezone: string, at = new Date()): string {
+export function cronFor(p: Pick<Prefs, "schedule" | "schedule_hour" | "schedule_minute">, timezone: string, at = new Date()): string {
+  const t = localTimeToUtc(p.schedule_hour, p.schedule_minute, timezone, at);
   switch (p.schedule) {
     case "quarter": return "*/15 * * * *";
-    case "six_hours": return "0 */6 * * *";
-    case "daily": { const t = localHourToUtc(p.schedule_hour, timezone, at); return `${t.minute} ${t.hour} * * *`; }
+    case "six_hours": return `${t.minute} ${[0, 6, 12, 18].map((h) => (t.hour + h) % 24).sort((a, b) => a - b).join(",")} * * *`;
+    case "daily": return `${t.minute} ${t.hour} * * *`;
     default: return "0 * * * *";
   }
 }
@@ -35,7 +36,7 @@ export async function ensureSchedule(): Promise<Automation | null> {
   if (!config.onSprite) return null;
   const owner = get<User>("SELECT * FROM users WHERE kind = 'owner'");
   const prefs = owner && get<Prefs>("SELECT * FROM preferences WHERE user_id = ?", owner.id);
-  const cron = cronFor(prefs ?? { schedule: "hourly", schedule_hour: 8 }, owner?.timezone ?? "UTC");
+  const cron = cronFor(prefs ?? { schedule: "hourly", schedule_hour: 8, schedule_minute: 0 }, owner?.timezone ?? "UTC");
   const paused = !!prefs?.schedule_paused;
   try {
     let cur = await readAutomation();

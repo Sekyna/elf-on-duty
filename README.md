@@ -119,7 +119,7 @@ Run on the live Sprite on 28 December 2026 (times in UTC), using fictional sampl
 
 Sleep is measured to within about 5 seconds.
 
-**Automated tests:** 82 pass (`npm test`). They use stand-ins for the AI and the connectors.
+**Automated tests:** 83 pass (`npm test`). They use stand-ins for the AI and the connectors.
 
 **Not tested yet:** real photos of paper documents, a company's reply picked up by a scheduled check, sending an answer in a case, a follow-up after five quiet days, and confirming a recovery email or resetting the password by real email. The case in the public demo is a labelled simulation.
 

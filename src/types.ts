@@ -28,7 +28,7 @@ export interface User {
 }
 export interface Prefs {
   user_id: string; email: string | null; email_enabled: number; offsets: string; attach_documents: number;
-  muted_types: string; schedule: "quarter" | "hourly" | "six_hours" | "daily"; schedule_hour: number; schedule_paused: number;
+  muted_types: string; schedule: "quarter" | "hourly" | "six_hours" | "daily"; schedule_hour: number; schedule_minute: number; schedule_paused: number;
 }
 export interface Doc {
   id: string; user_id: string; title: string; original_name: string; mime: string; size: number; sha256: string; file: string;

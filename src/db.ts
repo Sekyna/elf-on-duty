@@ -156,6 +156,7 @@ const MIGRATIONS = [
     kind TEXT NOT NULL CHECK (kind IN ('confirm','reset')), email TEXT NOT NULL, expires_at TEXT NOT NULL
   );
   `,
+  `ALTER TABLE preferences ADD COLUMN schedule_minute INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 let instance: DatabaseSync | null = null;

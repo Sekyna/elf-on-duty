@@ -352,7 +352,7 @@ api.get("/settings", async (c) => {
   const view = (s: typeof box) => s && { state: s.state, setupUrl: s.setupUrl, reason: s.reason };
   return c.json({
     kind: u.kind, name: u.name, timezone: u.timezone, onSprite: config.onSprite, email: p.email, email_enabled: !!p.email_enabled, attach_documents: !!p.attach_documents, offsets: JSON.parse(p.offsets), muted_types: JSON.parse(p.muted_types),
-    schedule: p.schedule, schedule_hour: p.schedule_hour, schedule_paused: !!p.schedule_paused, automation: auto,
+    schedule: p.schedule, schedule_hour: p.schedule_hour, schedule_minute: p.schedule_minute, schedule_paused: !!p.schedule_paused, automation: auto,
     account: owner ? accountView(u) : null,
     connectors: owner ? { box: view(box), agentmail: view(mail), gemini: view(gem), openrouter: { state: !config.onSprite ? "unavailable" : router ? "connected" : "available" }, claude: view(claudeKey?.state === "connected" ? claudeKey : claudeOne) } : null,
     memories: all("SELECT id, text, created_at FROM memories WHERE user_id=? ORDER BY created_at DESC", u.id),
@@ -362,12 +362,12 @@ api.put("/settings", async (c) => {
   const b = await body(c, z.object({
     name: z.string().trim().min(1).max(60), timezone: tz, email: z.union([z.email(), z.literal("")]), email_enabled: z.boolean(), attach_documents: z.boolean(),
     offsets: z.array(z.number().int().min(0).max(90)).max(8), muted_types: z.array(z.enum(DEADLINE_TYPES)),
-    schedule: z.enum(["quarter", "hourly", "six_hours", "daily"]), schedule_hour: z.number().int().min(0).max(23), schedule_paused: z.boolean(),
+    schedule: z.enum(["quarter", "hourly", "six_hours", "daily"]), schedule_hour: z.number().int().min(0).max(23), schedule_minute: z.number().int().min(0).max(59).default(0), schedule_paused: z.boolean(),
   })), u = c.get("user"), owner = u.kind === "owner";
   tx(() => {
     run("UPDATE users SET name=?, timezone=? WHERE id=?", owner ? b.name : u.name, b.timezone, u.id);
-    run("UPDATE preferences SET email=?, email_enabled=?, attach_documents=?, offsets=?, muted_types=?, schedule=?, schedule_hour=?, schedule_paused=? WHERE user_id=?",
-      owner ? b.email || null : null, owner && b.email && b.email_enabled ? 1 : 0, b.attach_documents ? 1 : 0, JSON.stringify([...new Set(b.offsets)].sort((x, y) => y - x)), JSON.stringify(b.muted_types), b.schedule, b.schedule_hour, b.schedule_paused ? 1 : 0, u.id);
+    run("UPDATE preferences SET email=?, email_enabled=?, attach_documents=?, offsets=?, muted_types=?, schedule=?, schedule_hour=?, schedule_minute=?, schedule_paused=? WHERE user_id=?",
+      owner ? b.email || null : null, owner && b.email && b.email_enabled ? 1 : 0, b.attach_documents ? 1 : 0, JSON.stringify([...new Set(b.offsets)].sort((x, y) => y - x)), JSON.stringify(b.muted_types), b.schedule, b.schedule_hour, b.schedule_minute, b.schedule_paused ? 1 : 0, u.id);
   });
   if (owner) await ensureSchedule();
   review(get<User>("SELECT * FROM users WHERE id=?", u.id)!);

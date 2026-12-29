@@ -41,12 +41,11 @@ export function isTimezone(tz: string): boolean {
   try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; }
 }
 
-/** The UTC hour and minute at which a local wall-clock hour next occurs. Used to keep daily cron correct across DST. */
-export function localHourToUtc(hour: number, timezone: string, at = new Date()): { hour: number; minute: number } {
-  for (let i = 0; i < 24 * 4 + 1; i++) {
-    const t = new Date(Math.ceil(at.getTime() / 900_000) * 900_000 + i * 900_000);
-    const p = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(t);
-    if (p === `${String(hour).padStart(2, "0")}:00`) return { hour: t.getUTCHours(), minute: t.getUTCMinutes() };
-  }
-  return { hour, minute: 0 };
+/** The UTC time at which a local wall-clock time next occurs. Used to keep the daily cron correct across DST. */
+export function localTimeToUtc(hour: number, minute: number, timezone: string, at = new Date()): { hour: number; minute: number } {
+  const want = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`, clock = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  // Two days, because a time skipped when the clocks go forward doesn't occur on the first.
+  for (let t = Math.ceil(at.getTime() / 60_000) * 60_000, end = t + 2 * 86_400_000; t < end; t += 60_000)
+    if (clock.format(t) === want) return { hour: new Date(t).getUTCHours(), minute: new Date(t).getUTCMinutes() };
+  return { hour, minute };
 }
