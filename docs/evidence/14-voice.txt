@@ -15,6 +15,9 @@ Public demo
   visitor transcribe 403 demoOnly   signed out 401
   visitor speak      403 demoOnly   signed out 401
 
-On a phone
-  The owner tried the microphone and the Listen button in the live app on their phone, and reported that both worked.
-  This is the owner's own report. The app keeps no recordings, and no saved question from the test was found, so there is no log to quote.
+A person speaking, in the live app on the computer layout
+  22:15:35  The owner asked with the microphone. Saved question: "Check for any deadline I haven't sent."
+  22:15:44  Answer: two open deadlines, the headphones return window (30 December, calculated from the receipt) and the GBP 229.00 refund promised by 8 January 2027. Both match the deadlines list.
+  The owner reported that Listen then read the answer aloud. The app keeps no recordings, so what was said can't be compared word for word.
+
+Not covered here: voice confirmed on a phone.
