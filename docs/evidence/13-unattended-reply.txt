@@ -1,0 +1,17 @@
+A company's reply picked up by a scheduled check, 29 December 2026 (UTC)
+The live app and the owner's workspace, continuing the case in 12-real-reply.txt with a fictional receipt. The owner played the company from a second email address.
+Names and email addresses are left out. The schedule was set to every 15 minutes for this test.
+
+21:38:01  You approved "Re: Return request – Order TA-55190".
+21:38:02  Sent, in the same thread. The "photo of the box" deadline is marked done and the case goes back to waiting.
+21:39:37  Reply arrives in the Elf's inbox: "Thank you. We will refund GBP 229.00 by 8 January."
+21:45:02  Woke up for a scheduled shift after 4 minutes asleep. (trigger: schedule)
+21:45:03  Tidewater Audio replied about your case.
+21:45:09  Good news from Tidewater Audio. Tidewater Audio has agreed to refund GBP 229.00 by 8 January.
+21:45:09  Emailed you a reminder: Good news from Tidewater Audio.
+21:45:13  Particle 1 couldn't do this one, so Gemini did it instead.
+21:45:13  Finished.
+
+The GBP 229.00 is recorded as offered, not as money back. It only counts once the owner confirms it arrived.
+
+Not covered here: a follow-up after five quiet days.

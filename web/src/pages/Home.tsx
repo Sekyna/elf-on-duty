@@ -35,7 +35,7 @@ export function HomePage({ me, onUpload }: { me: Me; onUpload: () => void }) {
 
     {h.drafts.length > 0 && <section><h2>Waiting for your approval</h2>{h.drafts.map((a: any) => <DraftCard key={a.id} action={a} demo={!!me.savedQuestions} />)}</section>}
 
-    {(h.cases.length > 0 || h.won.length > 0) && <section><header className="between"><h2>On the case</h2><Link to="/cases" className="more">All cases <ArrowRight size={15} aria-hidden /></Link></header><Won won={h.won} /><CaseList cases={h.cases.slice(0, 3)} /></section>}
+    {(h.cases.length > 0 || h.won.length > 0) && <section><header className="between"><h2>On the case</h2><Link to="/cases" className="more">All cases <ArrowRight size={15} aria-hidden /></Link></header><Won won={h.won} sample={h.kind === "demo"} /><CaseList cases={h.cases.slice(0, 3)} /></section>}
 
     <section>
       <h2>Your Elf noticed something</h2>

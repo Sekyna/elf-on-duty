@@ -254,12 +254,12 @@ export async function draftForCase(user: User, id: string, say: string) {
 export function caseView(user: User, c: Case, full = false) {
   const day = today(user.timezone), local = (at: string) => today(user.timezone, new Date(at)), ev = eventsOf(c.id), last = ev.filter((e) => e.kind === "reply").at(-1), d = c.deadline_id ? get<Deadline>("SELECT * FROM deadlines WHERE id=? AND status='open'", c.deadline_id) : undefined;
   return {
-    id: c.id, title: c.title, company: c.company, email: c.email, status: c.status, simulated: !!c.simulated, started: local(c.started_at), day: daysBetween(local(c.started_at), day) + 1, next_check: c.next_check, follow_ups: c.follow_ups,
+    id: c.id, title: c.title, company: c.company, email: c.email, status: c.status, simulated: !!c.simulated, started: local(c.started_at), day: daysBetween(local(c.started_at), c.status === "settled" || c.status === "closed" ? local(c.updated_at) : day) + 1, next_check: c.next_check, follow_ups: c.follow_ups,
     offer: c.offer_amount ? { amount: c.offer_amount, currency: c.offer_currency } : null, outcome: c.outcome, amount: c.amount, currency: c.currency, latest: last?.summary ?? null, unread: !!last && last.state !== "done", drafted: !!openDraft(c.id),
     deadline: d ? { ...d, days: daysBetween(day, d.due_date) } : null,
     ...(full ? { events: ev.map((e) => ({ ...e, asks: JSON.parse(e.asks), attachments: JSON.parse(e.attachments), known_sender: !!e.known_sender })), draft: openDraft(c.id) ?? null, documents: docsOf(user.id, c.document_ids).map((x) => ({ id: x.id, title: x.title, doc_type: x.doc_type })) } : {}),
   };
 }
 export const casesOf = (user: User, openOnly = false) => all<Case>(`SELECT * FROM cases WHERE user_id=? ${openOnly ? `AND status IN ${OPEN}` : ""} ORDER BY status IN ('settled','closed'), status='waiting', updated_at DESC`, user.id).map((c) => caseView(user, c));
-/** Only amounts the person confirmed, never what a company promised. */
-export const wonBack = (userId: string) => all<{ currency: string; total: number }>("SELECT currency, ROUND(SUM(CAST(amount AS REAL)),2) AS total FROM cases WHERE user_id=? AND status='settled' AND amount IS NOT NULL AND simulated=0 GROUP BY currency ORDER BY total DESC", userId);
+/** Only amounts the person confirmed, never what a company promised. A demo adds up its simulated cases instead, and the page labels them. */
+export const wonBack = (userId: string) => all<{ currency: string; total: number }>("SELECT currency, ROUND(SUM(CAST(amount AS REAL)),2) AS total FROM cases WHERE user_id=? AND status='settled' AND amount IS NOT NULL AND simulated=(SELECT kind='demo' FROM users WHERE id=cases.user_id) GROUP BY currency ORDER BY total DESC", userId);

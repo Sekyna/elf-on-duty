@@ -100,7 +100,7 @@ The URL is private to your Fly organization by default. Making it public lets an
 
 ## Test evidence
 
-Run on the live Sprite on 28 December 2026 (times in UTC), using fictional sample papers. The linked files hold the original output, trimmed to the lines about each test, with account IDs and addresses removed.
+Run on the live Sprite on 28 and 29 December 2026 (times in UTC), using fictional sample papers. The linked files hold the original output, trimmed to the lines about each test, with account IDs and addresses removed.
 
 | What was tested | Result | Evidence |
 |---|---|---|
@@ -116,12 +116,13 @@ Run on the live Sprite on 28 December 2026 (times in UTC), using fictional sampl
 | OpenRouter with Gemini as backup | OpenRouter read papers, answered and drafted a claim. When it was made unavailable, Gemini took over and the activity log said so | [10-openrouter.txt](docs/evidence/10-openrouter.txt) |
 | Reading company replies | Four made-up company emails were read correctly with the real AI, and an instruction hidden in one was ignored. No email was sent or received | [11-on-the-case.txt](docs/evidence/11-on-the-case.txt) |
 | A case by real email | An approved return request was sent. The reply was read in a check started by hand, its date was tracked and an answer was drafted for approval. The owner played the company | [12-real-reply.txt](docs/evidence/12-real-reply.txt) |
+| **A reply handled unattended** | The approved answer was sent. The Sprite then woke on schedule, read the new reply, recorded a GBP 229.00 refund as offered but not yet received, and emailed the owner, all in 11 seconds. The owner played the company | [13-unattended-reply.txt](docs/evidence/13-unattended-reply.txt) |
 
 Sleep is measured to within about 5 seconds.
 
 **Automated tests:** 83 pass (`npm test`). They use stand-ins for the AI and the connectors.
 
-**Not tested yet:** real photos of paper documents, a company's reply picked up by a scheduled check, sending an answer in a case, a follow-up after five quiet days, and confirming a recovery email or resetting the password by real email. The case in the public demo is a labelled simulation.
+**Not tested yet:** real photos of paper documents, a follow-up after five quiet days, and confirming a recovery email or resetting the password by real email. The cases in the public demo are labelled simulations.
 
 ## Models and data
 

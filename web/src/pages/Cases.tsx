@@ -8,7 +8,7 @@ import { DraftCard } from "./Draft.tsx";
 const OUTCOME: Record<string, string> = { refunded: "Refunded", repaired: "Repaired", replaced: "Replaced", resolved: "Sorted out", declined: "They said no", gave_up: "I'm letting it go" };
 const VERDICT: Record<string, string> = { accepted: "They agreed", needs_info: "They need something", rejected: "They said no", acknowledged: "Received, no decision yet", other: "They replied" };
 const state = (c: any) => c.status === "waiting" ? `Waiting for ${c.company}` : c.status === "your_turn" ? (c.drafted ? "Your turn: check the draft" : "Your turn") : OUTCOME[c.outcome] ?? "Closed";
-export const Won = ({ won }: { won: any[] }) => won?.length ? <p className="won">Your Elf has helped you get back <b>{won.map((w) => money(String(w.total), w.currency)).join(" and ")}</b></p> : null;
+export const Won = ({ won, sample }: { won: any[]; sample: boolean }) => won?.length ? <p className="won">Your Elf has helped you get back <b>{won.map((w) => money(String(w.total), w.currency)).join(" and ")}</b>{sample && <> <em className="tag outline">Simulation</em></>}</p> : null;
 
 export function CaseList({ cases }: { cases: any[] }) {
   return <ul className="cases">{cases.map((c) => <li key={c.id}><Link to={`/cases/${c.id}`} className="case" >
@@ -21,7 +21,7 @@ export function CasesPage() {
   const { data, error, reload } = useApi("/cases");
   if (!data) return <Loading error={error} retry={reload} />;
   const open = data.cases.filter((c: any) => ["waiting", "your_turn"].includes(c.status)), done = data.cases.filter((c: any) => !open.includes(c));
-  return <><header className="page"><h1>On the case</h1><p>When you approve an email to a company, your Elf watches for their answer and chases them if they go quiet.</p></header><Won won={data.won} />
+  return <><header className="page"><h1>On the case</h1><p>When you approve an email to a company, your Elf watches for their answer and chases them if they go quiet.</p></header><Won won={data.won} sample={data.cases.some((c: any) => c.simulated)} />
     {!data.cases.length && <Empty title="No open cases">Ask your Elf to draft a claim or a return. Once you approve it, the case appears here.</Empty>}
     {open.length > 0 && <section><CaseList cases={open} /></section>}{done.length > 0 && <section><h2>Closed</h2><CaseList cases={done} /></section>}</>;
 }

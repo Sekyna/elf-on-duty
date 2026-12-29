@@ -55,7 +55,13 @@ function sampleCase(user: User, docs: Doc[]) {
     { verdict: "needs_info", summary: "Halcyon says the fault is covered and wants to book an engineer. They need a photo of the screen and a weekday that suits you.", asks: ["A photo of the screen", "Which weekday suits you"] });
   run("INSERT INTO actions(id,user_id,kind,status,to_email,subject,body,document_ids,case_id,created_at,updated_at) VALUES (?,?,'case_reply','awaiting_approval',?,?,?,'[]',?,?,?)", newId(), user.id, to, `Re: ${first}`,
     "Hello,\n\nThank you for confirming that the fault is covered. The photo of the screen is attached [attach the photo].\n\nThe best weekday for an engineer's visit is [choose a weekday].\n\nKind regards,\n[your name]", id, now(), now());
-  log(user.id, "case", "Added a sample case with Halcyon Home. It's a simulation: no emails were sent or received.");
+  const bill = docs.find((d) => d.original_name.startsWith("lumen-electricity"))!, done = newId(), billing = "billing@lumen-energy.example", query = "Late charge on account LE-4471-0926";
+  run("INSERT INTO cases(id,user_id,title,kind,company,email,status,document_ids,started_at,outcome,amount,currency,simulated,updated_at) VALUES (?,?,'Bill query: Lumen late charge','bill_query','Lumen Energy',?,'settled',?,?,'refunded','12','GBP',1,?)", done, user.id, billing, JSON.stringify([bill.id]), at(24, "09:20"), at(21, "16:40"));
+  const past = (kind: string, body: string, when: string, verdict: string | null = null, summary: string | null = null) => run("INSERT INTO case_events(id,case_id,kind,address,subject,body,state,verdict,summary,at) VALUES (?,?,?,?,?,?,'done',?,?,?)", newId(), done, kind, billing, kind === "sent" ? query : `Re: ${query}`, body, verdict, summary, when);
+  past("sent", "Hello,\n\nMy bill for account LE-4471-0926 was paid on time, but a GBP 12.00 late charge was added. Please could you remove it?\n\nKind regards,\nSam Sample", at(24, "09:20"));
+  past("reply", "Hello,\n\nYou're right, and we're sorry. We have refunded the GBP 12.00 late charge to your bank account.\n\nLumen Energy", at(22, "11:05"), "accepted", "Lumen agreed the late charge was a mistake and refunded GBP 12.00.");
+  run("INSERT INTO memories(id,user_id,text,created_at) VALUES (?,?,?,?)", newId(), user.id, "Sample: weekday mornings suit me best for deliveries and repairs.", now());
+  log(user.id, "case", "Added two sample cases, with Halcyon Home and Lumen Energy. They're simulations: no emails were sent or received.");
 }
 
 export function cleanUpDemos() {

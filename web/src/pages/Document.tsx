@@ -32,7 +32,7 @@ export function DocumentPage({ id }: { id: string }) {
             {d.history.length > 0 && <details><summary>Your corrections ({d.history.length})</summary><ul className="plain">{d.history.map((h: any, i: number) => <li key={i} className="line static"><span>{FIELD[h.key]}: {h.old_value ?? "empty"} to {h.new_value ?? "empty"}</span><small>{stamp(h.at)}</small></li>)}</ul></details>}
           </>}
         <footer className="doc-foot">{d.status === "ready" && <label>Filed under <select value={d.doc_type} onChange={(e) => run(() => api(`/documents/${id}`, { method: "PATCH", body: { doc_type: e.target.value } }))}>{Object.keys(DOC_LABEL).map((k) => <option key={k} value={k}>{DOC_ONE[k]}</option>)}</select></label>}
-          {d.box_state === "stored" && <span className="tag">Filed in Box</span>}{d.box_state === "failed" && <span className="tag warn" title={d.box_error}>Box copy waiting to retry</span>}
+          {d.box_state === "stored" && <span className="tag">Filed in Box</span>}{["demo", "sample"].includes(d.source) && <span className="tag outline" title="In a real workspace, your Elf files the original in Box">Filing in Box: demo only</span>}{d.box_state === "failed" && <span className="tag warn" title={d.box_error}>Box copy waiting to retry</span>}
           <button className="btn danger" onClick={() => setDel(true)}><Trash2 size={16} aria-hidden />Delete</button></footer>
       </div>
     </div>

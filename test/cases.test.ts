@@ -119,8 +119,9 @@ test("reminders grow firmer and never claim cover that had ended", () => {
   const f = { product: "Book 14", serial: null, reference: null, warranty: "2026-12-01", returnBy: null }, t = (follow_ups: number) => followUpText(owner, { kind: "warranty_claim", follow_ups, started_at: "2026-12-20T10:00:00Z" }, f);
   assert.doesNotMatch(t(0), /warranty/); assert.match(t(0), /20 Dec 2026/); assert.match(t(1), /second reminder/); assert.match(t(2), /formal complaint/);
 });
-test("the demo's sample case is marked as a simulation, never worked on and never counted", async () => {
+test("the demo's sample case is marked as a simulation and never worked on", async () => {
   const v = await createDemo("UTC"), [c] = casesOf(v); assert.equal(c!.simulated, true); assert.equal(c!.day, 10);
-  const sentBefore = out.length; await shift(v.id, "schedule", 7200, null); assert.equal(out.length, sentBefore); assert.throws(() => settleCase(v, c!.id, { outcome: "refunded", amount: "649", currency: "GBP" }), /only for looking/); assert.deepEqual(wonBack(v.id), []);
+  const sentBefore = out.length; await shift(v.id, "schedule", 7200, null); assert.equal(out.length, sentBefore); assert.throws(() => settleCase(v, c!.id, { outcome: "refunded", amount: "649", currency: "GBP" }), /only for looking/); assert.deepEqual(wonBack(v.id).map((w) => ({ ...w })), [{ currency: "GBP", total: 12 }]); assert.deepEqual(wonBack(owner.id), [], "sample money never reaches a real total");
+  assert.equal(casesOf(v).at(-1)!.day, 4, "a closed case stops counting days");
   assert.throws(() => mustCase(owner, c!.id), /can't find/);
 });
