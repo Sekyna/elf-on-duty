@@ -1,5 +1,5 @@
 Voice through the Deepgram connector, 29 December 2026 (UTC)
-Run on the live Sprite with the app's own code. The speech was made by Deepgram's own voice, not recorded from a person.
+Run on the live Sprite with the app's own code. In the measured tests, the speech was made by Deepgram's own voice, not recorded from a person.
 
 Speech to text
   The app's mic button recorded a spoken sample in a desktop browser (webm, 33 KB). The microphone input was simulated.
@@ -15,4 +15,6 @@ Public demo
   visitor transcribe 403 demoOnly   signed out 401
   visitor speak      403 demoOnly   signed out 401
 
-Not covered here: a person speaking into a phone.
+On a phone
+  The owner tried the microphone and the Listen button in the live app on their phone, and reported that both worked.
+  This is the owner's own report. The app keeps no recordings, and no saved question from the test was found, so there is no log to quote.
