@@ -9,6 +9,7 @@ import { addDays, addMonths, daysBetween, isDate, relativeDays, today } from "..
 import { bucketOf, fieldsOf, linkedDocs } from "../deadlines.ts";
 import { mustDoc, searchDocs } from "../documents.ts";
 import { recurringBills } from "../relations.ts";
+import { casesOf } from "../cases.ts";
 import { DEADLINE_TYPES, DOC_TYPES, type Deadline, type Doc, type User } from "../types.ts";
 
 export interface Ref { id: string; title: string; doc_type: string }
@@ -94,6 +95,14 @@ export async function ask(user: User, question: string, onStep: (label: string) 
         return J({ receipts_without_warranty_document: lone("receipt", "warranty"), warranties_without_receipt: lone("warranty", "receipt"),
           uncertain: docs.flatMap((d) => Object.values(fieldsOf(d.id)).filter((f) => f.status === "uncertain").map((f) => ({ ref: `doc:${short(d.id)}`, title: d.title, field: f.key, note: f.note }))),
           recurring_bills: recurringBills(user.id).map((p) => ({ from: p.merchant, seen: p.count, next_expected_around: p.expected, average: p.typical, already_uploaded: false })) });
+      },
+    }),
+    betaZodTool({
+      name: "list_cases", description: "List the companies the person is waiting on or needs to answer, and past cases: status, day number, the latest reply and what happens next.",
+      inputSchema: z.object({}),
+      run: () => {
+        step("Checking your cases");
+        return J(casesOf(user).slice(0, 20).map((c) => ({ title: c.title, company: c.company, status: c.status, day_number: c.day, latest_reply: c.latest, draft_waiting_for_approval: c.drafted, reminder_drafted_if_quiet_until: c.next_check, answer_due: c.deadline?.due_date ?? null, outcome: c.outcome, simulated_sample: c.simulated })));
       },
     }),
     betaZodTool({

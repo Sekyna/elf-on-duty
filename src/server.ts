@@ -25,6 +25,7 @@ import { AiError } from "./ai/client.ts";
 import { approveAndSend, mustAction } from "./actions.ts";
 import { boxStatus } from "./connectors/box.ts";
 import { elfInbox, mailStatus, sendMail } from "./connectors/agentmail.ts";
+import { casesOf, caseView, confirmCaseDate, draftForCase, keepWaiting, mustCase, OUTCOMES, recordSent, settleCase, wonBack } from "./cases.ts";
 import { openrouter, usesOpenRouter } from "./ai/openrouter.ts";
 import { usesGemini } from "./ai/think.ts";
 import { connector, ConnectorError } from "./connectors/gateway.ts";
@@ -132,7 +133,7 @@ api.get("/home", async (c) => {
   let away = null;
   if (u.away_since) {
     const runs = all<{ slept_seconds: number | null }>("SELECT slept_seconds FROM agent_runs WHERE user_id=? AND trigger='schedule' AND started_at > ? AND status='completed'", u.id, u.away_since);
-    const events = all<any>("SELECT * FROM activity WHERE user_id=? AND created_at > ? AND run_id IN (SELECT id FROM agent_runs WHERE trigger='schedule') AND kind IN ('extracted','noticed','notify','box','link','deadline','uncertain') ORDER BY id DESC LIMIT 6", u.id, u.away_since);
+    const events = all<any>("SELECT * FROM activity WHERE user_id=? AND created_at > ? AND run_id IN (SELECT id FROM agent_runs WHERE trigger='schedule') AND kind IN ('extracted','noticed','notify','box','link','deadline','uncertain','reply','case','draft') ORDER BY id DESC LIMIT 6", u.id, u.away_since);
     if (runs.length) away = { since: u.away_since, shifts: runs.length, wakes: runs.filter((r) => r.slept_seconds).length, events };
   }
   return c.json({
@@ -142,7 +143,8 @@ api.get("/home", async (c) => {
     activity: all("SELECT a.*, d.title AS document_title FROM activity a LEFT JOIN documents d ON d.id=a.document_id WHERE a.user_id=? ORDER BY a.id DESC LIMIT 6", u.id),
     nextRun: paused ? null : (auto?.next ?? null), scheduled: !!auto?.enabled,
     lastRun: get("SELECT started_at, trigger, slept_seconds, status FROM agent_runs WHERE user_id=? AND status != 'running' ORDER BY started_at DESC LIMIT 1", u.id) ?? null,
-    drafts: all("SELECT * FROM actions WHERE user_id=? AND status IN ('awaiting_approval','failed') ORDER BY created_at DESC", u.id),
+    drafts: all("SELECT * FROM actions WHERE user_id=? AND status IN ('awaiting_approval','failed') AND NOT EXISTS (SELECT 1 FROM cases s WHERE s.id=actions.case_id AND s.simulated=1) ORDER BY created_at DESC", u.id),
+    cases: casesOf(u, true), won: wonBack(u.id),
   });
 });
 api.post("/insights/:id/dismiss", (c) => { run("UPDATE insights SET state='dismissed' WHERE id=? AND user_id=?", c.req.param("id"), uid(c)); return c.json({ ok: true }); });
@@ -267,17 +269,28 @@ api.post("/chat", async (c) => {
 });
 api.delete("/chat", (c) => { run("DELETE FROM chat_messages WHERE user_id=?", uid(c)); return c.json({ ok: true }); });
 
+/* ---------- Cases ---------- */
+api.get("/cases", (c) => c.json({ cases: casesOf(c.get("user")), won: wonBack(uid(c)) }));
+api.get("/cases/:id", (c) => c.json(caseView(c.get("user"), mustCase(c.get("user"), c.req.param("id")), true)));
+const caseDone = (c: Context<Env>) => { review(c.get("user")); return c.json({ ok: true }); };
+api.post("/cases/:id/settle", async (c) => { settleCase(c.get("user"), c.req.param("id"), await body(c, z.object({ outcome: z.enum(OUTCOMES), amount: z.string().regex(/^\d{1,9}(\.\d{1,2})?$/).refine((n) => Number(n) > 0).optional(), currency: z.string().regex(/^[A-Za-z]{3}$/).optional() }))); return caseDone(c); });
+api.post("/cases/:id/wait", (c) => { keepWaiting(c.get("user"), c.req.param("id")); return caseDone(c); });
+api.post("/cases/:id/date", async (c) => { confirmCaseDate(c.get("user"), c.req.param("id"), (await body(c, z.object({ date: z.string().refine(isDate) }))).date); return caseDone(c); });
+api.post("/cases/:id/draft", async (c) => { await draftForCase(c.get("user"), c.req.param("id"), (await body(c, z.object({ say: z.string().trim().min(1).max(1500) }))).say); return caseDone(c); });
+
 /* ---------- Drafts ---------- */
 api.get("/actions/:id", (c) => c.json(mustAction(c.get("user"), c.req.param("id"))));
 api.patch("/actions/:id", async (c) => {
-  const b = await body(c, z.object({ to_email: z.union([z.email(), z.literal("")]), subject: z.string().trim().min(1).max(200).refine((s) => !/[\r\n]/.test(s)), body: z.string().trim().min(1).max(8000) })), a = mustAction(c.get("user"), c.req.param("id"));
-  if (!run("UPDATE actions SET to_email=?, subject=?, body=?, status='awaiting_approval', error=NULL, updated_at=? WHERE id=? AND status IN ('awaiting_approval','failed')", b.to_email || null, b.subject, b.body, now(), a.id)) throw new UserError("This draft can't be changed any more.", 409);
+  const b = await body(c, z.object({ to_email: z.union([z.email(), z.literal("")]), subject: z.string().trim().min(1).max(200).refine((s) => !/[\r\n]/.test(s)), body: z.string().trim().min(1).max(8000), document_ids: z.array(z.string()).max(8).optional() })), a = mustAction(c.get("user"), c.req.param("id"));
+  if (!run("UPDATE actions SET to_email=?, subject=?, body=?, document_ids=?, status='awaiting_approval', error=NULL, updated_at=? WHERE id=? AND status IN ('awaiting_approval','failed')", b.to_email || null, a.reply_to_id ? a.subject : b.subject, b.body, b.document_ids ? JSON.stringify(b.document_ids.map((id) => mustDoc(uid(c), id).id)) : a.document_ids, now(), a.id)) throw new UserError("This draft can't be changed any more.", 409);
   return c.json(mustAction(c.get("user"), a.id));
 });
 api.post("/actions/:id/approve", async (c) => { const b = await body(c, z.object({ updated_at: z.string() })); return c.json(await approveAndSend(c.get("user"), c.req.param("id"), b.updated_at)); });
 api.post("/actions/:id/close", async (c) => {
   const b = await body(c, z.object({ as: z.enum(["cancelled", "done_manually"]) })), u = c.get("user"), a = mustAction(u, c.req.param("id"));
   if (run("UPDATE actions SET status=?, updated_at=? WHERE id=? AND status IN ('awaiting_approval','failed','unknown')", b.as, now(), a.id)) log(u.id, "draft", b.as === "cancelled" ? `You discarded the draft "${a.subject}".` : `You sent "${a.subject}" yourself.`);
+  // It went out from the Elf's own address after all, so a reply will arrive there.
+  if (a.status === "unknown" && b.as === "done_manually" && a.to_email) recordSent(u, a, { id: null, thread: null });
   return c.json(mustAction(u, a.id));
 });
 

@@ -12,6 +12,7 @@ import { DocumentsPage } from "./pages/Documents.tsx";
 import { DocumentPage } from "./pages/Document.tsx";
 import { DeadlinesPage } from "./pages/Deadlines.tsx";
 import { AskPage } from "./pages/Ask.tsx";
+import { CasePage, CasesPage } from "./pages/Cases.tsx";
 import { ActivityPage } from "./pages/Activity.tsx";
 import { SettingsPage } from "./pages/Settings.tsx";
 
@@ -32,7 +33,7 @@ function App() {
 function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void }) {
   useLive();
   const [over, setOver] = useState(false), depth = useRef(0), input = useRef<HTMLInputElement>(null), at = "/" + (path.split("/")[1] ?? "");
-  useEffect(() => { document.title = `${NAV.find((n) => n[0] === at)?.[1] ?? "Home"} · Elf on Duty`; }, [at]);
+  useEffect(() => { document.title = `${at === "/cases" ? "On the case" : NAV.find((n) => n[0] === at)?.[1] ?? "Home"} · Elf on Duty`; }, [at]);
   const saved = !!me.savedQuestions, [blocked, setBlocked] = useState(false);
   useEffect(() => { const show = () => setBlocked(true); window.addEventListener("elf:demo-only", show); return () => window.removeEventListener("elf:demo-only", show); }, []);
   // In the public demo every control on the page is shown but blocked, unless it is marked data-demo-ok. The server refuses the same actions.
@@ -44,7 +45,7 @@ function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void })
   };
   const pick = () => saved ? demoOnly() : input.current?.click();
   const files = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
-  const page = at === "/documents" && path.split("/")[2] ? <DocumentPage key={path} id={path.split("/")[2]!} /> : at === "/documents" ? <DocumentsPage me={me} onUpload={pick} /> : at === "/deadlines" ? <DeadlinesPage /> : at === "/ask" ? <AskPage me={me} /> : at === "/activity" ? <ActivityPage /> : at === "/settings" ? <SettingsPage me={me} onOut={onOut} /> : <HomePage me={me} onUpload={pick} />;
+  const page = at === "/documents" && path.split("/")[2] ? <DocumentPage key={path} id={path.split("/")[2]!} /> : at === "/documents" ? <DocumentsPage me={me} onUpload={pick} /> : at === "/cases" ? (path.split("/")[2] ? <CasePage key={path} id={path.split("/")[2]!} me={me} /> : <CasesPage />) : at === "/deadlines" ? <DeadlinesPage /> : at === "/ask" ? <AskPage me={me} /> : at === "/activity" ? <ActivityPage /> : at === "/settings" ? <SettingsPage me={me} onOut={onOut} /> : <HomePage me={me} onUpload={pick} />;
   return (
     <div className="shell" onDragEnter={(e) => { if (files(e)) { depth.current++; setOver(true); } }} onDragLeave={(e) => { if (files(e) && --depth.current <= 0) { depth.current = 0; setOver(false); } }} onDragOver={(e) => { if (files(e)) e.preventDefault(); }}
       onDrop={(e) => { if (!files(e)) return; e.preventDefault(); depth.current = 0; setOver(false); if (saved) demoOnly(); else void uploadFiles([...e.dataTransfer.files]); }}>
@@ -75,7 +76,7 @@ function Bells() {
   const list = (data?.notifications ?? []) as any[];
   return <div className="bells" ref={box}>
     <button className="icon" aria-expanded={open} aria-label={`Reminders${data?.unread ? `, ${data.unread} new` : ""}`} onClick={() => { setOpen(!open); if (!open && data?.unread) void api("/notifications/read", { method: "POST" }).then(reload); }}><Bell size={20} />{data?.unread > 0 && <b key={data.unread}>{data.unread}</b>}</button>
-    {open && <div className="popover"><h3>Reminders</h3>{list.length ? <ul>{list.slice(0, 20).map((n) => <li key={n.id}><button onClick={() => { setOpen(false); go(n.document_id ? `/documents/${n.document_id}` : "/deadlines"); }}><strong>{n.subject}</strong><small>{n.channel === "email" ? ({ sent: "Emailed", pending: "Email waiting", sending: "Sending email", failed: "Email failed, will retry" } as any)[n.status] : "Shown here"} · {stamp(n.sent_at ?? n.created_at)}</small></button></li>)}</ul> : <p>No reminders yet. They'll appear here as dates get close.</p>}</div>}
+    {open && <div className="popover"><h3>Reminders</h3>{list.length ? <ul>{list.slice(0, 20).map((n) => <li key={n.id}><button onClick={() => { setOpen(false); go(n.document_id ? `/documents/${n.document_id}` : /^(app|email):(case|chase|mail):/.test(n.dedupe_key) ? "/cases" : "/deadlines"); }}><strong>{n.subject}</strong><small>{n.channel === "email" ? ({ sent: "Emailed", pending: "Email waiting", sending: "Sending email", failed: "Email failed, will retry" } as any)[n.status] : "Shown here"} · {stamp(n.sent_at ?? n.created_at)}</small></button></li>)}</ul> : <p>No reminders yet. They'll appear here as dates get close.</p>}</div>}
   </div>;
 }
 

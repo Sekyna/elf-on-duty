@@ -124,6 +124,28 @@ const MIGRATIONS = [
     calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, day));
   CREATE VIRTUAL TABLE document_search USING fts5(document_id UNINDEXED, user_id UNINDEXED, content, tokenize='porter unicode61');
   `,
+  `
+  CREATE TABLE cases (
+    id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL, kind TEXT NOT NULL, company TEXT NOT NULL, email TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('waiting','your_turn','settled','closed')),
+    thread_id TEXT, document_ids TEXT NOT NULL DEFAULT '[]', deadline_id TEXT REFERENCES deadlines(id) ON DELETE SET NULL,
+    started_at TEXT NOT NULL, next_check TEXT, follow_ups INTEGER NOT NULL DEFAULT 0,
+    offer_amount TEXT, offer_currency TEXT, outcome TEXT, amount TEXT, currency TEXT,
+    simulated INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL
+  );
+  CREATE INDEX cases_user ON cases(user_id, status);
+  CREATE TABLE case_events (
+    id TEXT PRIMARY KEY, case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('sent','reply')), message_id TEXT, address TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL,
+    attachments TEXT NOT NULL DEFAULT '[]', known_sender INTEGER NOT NULL DEFAULT 1,
+    state TEXT NOT NULL CHECK (state IN ('done','new','failed')), attempts INTEGER NOT NULL DEFAULT 0,
+    verdict TEXT, summary TEXT, asks TEXT NOT NULL DEFAULT '[]', at TEXT NOT NULL, UNIQUE (case_id, message_id)
+  );
+  CREATE TABLE mail_seen (message_id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, case_id TEXT, at TEXT NOT NULL);
+  ALTER TABLE actions ADD COLUMN case_id TEXT REFERENCES cases(id) ON DELETE CASCADE;
+  ALTER TABLE actions ADD COLUMN reply_to_id TEXT;
+  `,
 ];
 
 let instance: DatabaseSync | null = null;

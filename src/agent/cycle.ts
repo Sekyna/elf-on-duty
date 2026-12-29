@@ -4,6 +4,7 @@ import { log, setCurrentRun } from "../activity.ts";
 import { daysBetween, today } from "../dates.ts";
 import { openDeadlines, bucketOf, syncDeadlines } from "../deadlines.ts";
 import { ingest, processDocument, queuedDocs, recoverStuck, storeInBox } from "../documents.ts";
+import { workCases } from "../cases.ts";
 import { refreshInsights } from "../insights.ts";
 import { deliverEmail, planReminders } from "../notifications.ts";
 import { writeBriefing } from "../ai/briefing.ts";
@@ -84,6 +85,11 @@ export async function shift(userId: string, trigger: Trigger, sleptSeconds: numb
     stats.read = 0;
     for (const d of queuedDocs(userId)) if (await processDocument(user, d.id)) stats.read++;
     for (const d of all<Doc>("SELECT * FROM documents WHERE user_id=? AND status='ready' AND box_state IN ('pending','failed') LIMIT 10", userId)) await storeInBox(user, d);
+
+    // Companies: read what came back, and chase what didn't
+    const cases = await workCases(user);
+    stats.replies = cases.replies;
+    stats.chased = cases.chased;
 
     // Deadlines
     for (const d of all<Doc>("SELECT * FROM documents WHERE user_id=? AND status='ready'", userId)) syncDeadlines(d);

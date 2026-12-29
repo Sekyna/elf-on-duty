@@ -78,7 +78,7 @@ export async function deliverEmail(user: User, prefs: Prefs, today: string): Pro
   // A process that died mid-send leaves rows claimed. For reminders to yourself, a rare repeat beats a miss.
   run("UPDATE notifications SET status = 'failed', error = 'Interrupted while sending' WHERE user_id = ? AND status = 'sending' AND claimed_at < ?", user.id, new Date(Date.now() - 10 * 60_000).toISOString());
   // Reminders for something since completed, deleted or re-dated are no longer true.
-  run(`DELETE FROM notifications WHERE user_id = ? AND channel = 'email' AND status IN ('pending','failed') AND NOT EXISTS
+  run(`DELETE FROM notifications WHERE user_id = ? AND channel = 'email' AND status IN ('pending','failed') AND deadline_id IS NOT NULL AND NOT EXISTS
     (SELECT 1 FROM deadlines d WHERE d.id = notifications.deadline_id AND d.status = 'open' AND instr(notifications.dedupe_key, d.due_date) > 0)`, user.id);
   // After an outage, send one up-to-date reminder per deadline instead of a backlog of stale ones.
   run(`DELETE FROM notifications WHERE user_id = ? AND channel = 'email' AND status IN ('pending','failed') AND EXISTS

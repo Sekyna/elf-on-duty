@@ -2,9 +2,10 @@ import { get, now, run } from "./db.ts";
 import { log } from "./activity.ts";
 import { UserError } from "./storage.ts";
 import { attachmentsFor } from "./notifications.ts";
-import { mailReady, sendMail } from "./connectors/agentmail.ts";
+import { recordSent } from "./cases.ts";
+import { mailReady, sendToCompany } from "./connectors/agentmail.ts";
 import { ConnectorError } from "./connectors/gateway.ts";
-import type { Action, Prefs, User } from "./types.ts";
+import type { Action, User } from "./types.ts";
 
 export function mustAction(user: User, id: string): Action {
   const a = get<Action>("SELECT * FROM actions WHERE id = ? AND user_id = ?", id, user.id);
@@ -25,10 +26,10 @@ export async function approveAndSend(user: User, id: string, seenAt: string): Pr
   try {
     const files = attachmentsFor(user.id, JSON.parse(a.document_ids));
     if (files.left.length) throw new ConnectorError(`Too large to attach: ${files.left.join(", ")}. Remove it from the draft or send it yourself.`, 413);
-    const prefs = get<Prefs>("SELECT * FROM preferences WHERE user_id = ?", user.id);
-    const mid = await sendMail({ to: a.to_email, subject: a.subject, text: a.body, replyTo: prefs?.email ?? undefined, attachments: files.list });
-    run("UPDATE actions SET status='sent', provider_id=?, error=NULL, updated_at=? WHERE id=?", mid, now(), id);
+    const sent = await sendToCompany({ to: a.to_email, subject: a.subject, text: a.body, attachments: files.list }, a.reply_to_id);
+    run("UPDATE actions SET status='sent', provider_id=?, error=NULL, updated_at=? WHERE id=?", sent.id, now(), id);
     log(user.id, "sent", `Sent "${a.subject}" to ${a.to_email}.`);
+    try { recordSent(user, a, sent); } catch (e) { console.error("opening the case failed:", e); } // it has gone out: never mark it as failed
   } catch (e) {
     // If we can't tell whether it went out, say so. Never risk sending a claim twice.
     const unsure = e instanceof ConnectorError && e.ambiguous;

@@ -95,7 +95,7 @@ const draft = (user = owner, body = "Hello") => { const id = `a${n++}`; run("INS
 test("claims go out only when approved, once, exactly as seen", async () => {
   const id = draft(), before = mails.length; await shiftNow(); assert.equal(mails.length, before, "a shift must never send a draft");
   await assert.rejects(approveAndSend(owner, id, "stale"), /changed since/);
-  assert.equal((await approveAndSend(owner, id, "v1")).status, "sent"); assert.equal(mails.length, before + 1); assert.equal(mails.at(-1).reply_to, "sam@home.example");
+  assert.equal((await approveAndSend(owner, id, "v1")).status, "sent"); assert.equal(mails.length, before + 1); assert.equal(mails.at(-1).reply_to, undefined, "replies come back to the Elf"); assert.equal(get<any>("SELECT status s FROM cases WHERE user_id=?", owner.id).s, "waiting");
   await assert.rejects(approveAndSend(owner, id, get<any>("SELECT updated_at u FROM actions WHERE id=?", id).u)); assert.equal(mails.length, before + 1);
   await assert.rejects(approveAndSend(owner, draft(owner, "It has a [describe the fault]"), "v1"), /placeholder/);
   mailMode = "down"; assert.equal((await approveAndSend(owner, draft(), "v1")).status, "unknown"); mailMode = "ok";

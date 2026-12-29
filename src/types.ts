@@ -48,4 +48,6 @@ export interface Deadline {
 export interface Action {
   id: string; user_id: string; kind: string; status: string; to_email: string | null; subject: string; body: string;
   document_ids: string; error: string | null; provider_id: string | null; created_at: string; updated_at: string; approved_at: string | null;
+  /** Set when the email belongs to a case; reply_to_id is the message it answers. */
+  case_id: string | null; reply_to_id: string | null;
 }

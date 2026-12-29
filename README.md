@@ -14,6 +14,7 @@ Hand your Elf a receipt, bill, warranty or subscription. It reads the document, 
 - **Wakes itself** with a Sprites Automation, checks every deadline, and records what it did.
 - **Answers questions** from your documents, with references.
 - **Drafts** return requests and warranty claims. Nothing is sent to a company until you approve it, and it never makes payments.
+- **Follows the case.** After you approve an email to a company, it checks for a reply every time it wakes. It tells you what the reply means, tracks any date in it and drafts your answer. If the company stays quiet for five days, it drafts a reminder. Follow-ups need your approval too, and only money you confirm counts as recovered.
 
 ## How it works
 
@@ -38,7 +39,7 @@ Sprites Automation ──► src/agent/run.ts ───┘
 | OpenRouter (custom API) | Reading documents, answering questions, wording drafts |
 | Gemini | The backup when OpenRouter can't do a job, and the one that reads scans |
 | Box | Filing a copy of each document, and collecting files dropped in an "Inbox" folder |
-| AgentMail | Reminder emails, and messages you have approved |
+| AgentMail | Reminder emails, messages you have approved, and the replies to them |
 
 Deleting a document in the app leaves its copy in Box.
 
@@ -113,12 +114,13 @@ Run on the live Sprite on 28 December 2026 (times in UTC), using fictional sampl
 | The next check after a reminder | Sent the planned 1-day reminder and didn't repeat the earlier one | [8-next-reminder.txt](docs/evidence/8-next-reminder.txt) |
 | Reading accuracy | Gemini read all 29 checked details correctly across four sample PDFs and one photo-style image | [9-reading-accuracy.txt](docs/evidence/9-reading-accuracy.txt) |
 | OpenRouter with Gemini as backup | OpenRouter read papers, answered and drafted a claim. When it was made unavailable, Gemini took over and the activity log said so | [10-openrouter.txt](docs/evidence/10-openrouter.txt) |
+| Reading company replies | Four made-up company emails were read correctly with the real AI, and an instruction hidden in one was ignored. No email was sent or received | [11-on-the-case.txt](docs/evidence/11-on-the-case.txt) |
 
 Sleep is measured to within about 5 seconds.
 
-**Automated tests:** 57 pass (`npm test`). They use stand-ins for the AI and the connectors.
+**Automated tests:** 72 pass (`npm test`). They use stand-ins for the AI and the connectors.
 
-**Not tested yet:** real photos of paper documents, and sending an approved claim to a company.
+**Not tested yet:** real photos of paper documents, and a full case by real email: sending an approved claim, receiving the company's reply and following up. The case in the public demo is a labelled simulation.
 
 ## Models and data
 

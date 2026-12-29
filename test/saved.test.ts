@@ -58,7 +58,7 @@ test("every change is refused as demo only, whatever the page sends", async () =
   const src = (await import("node:fs")).readFileSync(new URL("../src/server.ts", import.meta.url), "utf8");
   const routes = [...src.matchAll(/^api\.(post|put|patch|delete)\("([^"]+)"/gm)].map((m) => [m[1]!.toUpperCase(), m[2]!] as const), open = ["/samples/:key/use", "/chat", "/notifications/read"];
   const blocked = routes.filter(([m, p]) => !(m === "POST" && open.includes(p))); assert.ok(blocked.length >= 13);
-  const u = get<any>("SELECT * FROM users WHERE kind='demo'"), state = () => JSON.stringify(["documents", "deadlines", "actions", "insights", "preferences", "chat_messages", "agent_runs"].map((t) => all(`SELECT * FROM ${t} WHERE user_id=?`, u.id))), before = state();
+  const u = get<any>("SELECT * FROM users WHERE kind='demo'"), state = () => JSON.stringify(["documents", "deadlines", "actions", "cases", "insights", "preferences", "chat_messages", "agent_runs"].map((t) => all(`SELECT * FROM ${t} WHERE user_id=?`, u.id))), before = state();
   for (const [m, p] of blocked) { const r = await send(m, p.replace(":id", id)); assert.equal(r.status, 403, `${m} ${p}`); assert.equal(((await r.json()) as any).demoOnly, true, `${m} ${p}`); }
   assert.equal(state(), before);
 });
@@ -70,3 +70,4 @@ test("a saved answer is withheld once it no longer fits", async () => {
   await assert.rejects(savedAnswer(u, "Can I still return my headphones?", () => {}), /out of date/);
 });
 test("the owner still uses the live AI", () => { const o = createUser("owner", "Sam", "UTC", "x"); spendCall(o); assert.equal(all("SELECT * FROM ai_usage").length, 1); });
+test("visitors see the sample case, clearly marked, with nothing counted", async () => { const h = await (await app.request("http://elf.test/api/home", { headers: { cookie } })).json() as any; assert.equal(h.cases.length, 1); assert.equal(h.cases[0].simulated, true); assert.deepEqual(h.won, []); const c = await (await app.request(`http://elf.test/api/cases/${h.cases[0].id}`, { headers: { cookie } })).json() as any; assert.equal(c.events.length, 3); assert.ok(c.draft); assert.equal((await app.request(`http://elf.test/api/cases/${h.cases[0].id}`)).status, 401); });

@@ -4,6 +4,7 @@ import { ago, api, clock, go, inDays, lasted, useApi } from "../api.ts";
 import { Elf, MOOD, type Mood } from "../Elf.tsx";
 import { DocChip, Empty, Link, Loading, toast, useBusy } from "../ui.tsx";
 import { EventRow } from "./Activity.tsx";
+import { CaseList, Won } from "./Cases.tsx";
 import { DraftCard } from "./Draft.tsx";
 
 const greeting = () => { const h = new Date().getHours(); return h < 5 ? "Still up" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
@@ -34,6 +35,8 @@ export function HomePage({ me, onUpload }: { me: Me; onUpload: () => void }) {
 
     {h.drafts.length > 0 && <section><h2>Waiting for your approval</h2>{h.drafts.map((a: any) => <DraftCard key={a.id} action={a} demo={!!me.savedQuestions} />)}</section>}
 
+    {(h.cases.length > 0 || h.won.length > 0) && <section><header className="between"><h2>On the case</h2><Link to="/cases" className="more">All cases <ArrowRight size={15} aria-hidden /></Link></header><Won won={h.won} /><CaseList cases={h.cases.slice(0, 3)} /></section>}
+
     <section>
       <h2>Your Elf noticed something</h2>
       {h.insights.length ? <ul className="slips">{h.insights.map((i: any) => <Slip key={i.id} i={i} days={h.upcoming.find((d: any) => d.id === i.deadline_id)?.days} />)}</ul>
@@ -53,9 +56,9 @@ export function HomePage({ me, onUpload }: { me: Me; onUpload: () => void }) {
 function Slip({ i, days }: { i: any; days?: number }) {
   const [, run] = useBusy();
   return <li className="slip" data-level={i.severity}>
-    <div className="count" aria-hidden>{days === undefined ? <b>?</b> : days < 0 ? <><b>{-days}</b><small>{days === -1 ? "day late" : "days late"}</small></> : days === 0 ? <><b>0</b><small>today</small></> : <><b>{days}</b><small>{days === 1 ? "day" : "days"}</small></>}</div>
+    <div className="count" aria-hidden>{days === undefined ? <b>{i.kind === "case" ? "!" : "?"}</b> : days < 0 ? <><b>{-days}</b><small>{days === -1 ? "day late" : "days late"}</small></> : days === 0 ? <><b>0</b><small>today</small></> : <><b>{days}</b><small>{days === 1 ? "day" : "days"}</small></>}</div>
     <div className="slip-body"><h3>{i.title}</h3><p>{i.body}</p>{i.next_step && <p className="next">{i.next_step}</p>}
-      <div className="row">{i.document_id && <DocChip id={i.document_id} title={i.document_title} />}{i.kind === "setup" && <Link to="/settings" className="chip"><span>Open Settings</span></Link>}{i.kind === "uncertain" && <Link to={`/documents/${i.document_id}`} className="chip strong"><span>Check it</span></Link>}</div></div>
+      <div className="row">{i.document_id && <DocChip id={i.document_id} title={i.document_title} />}{i.kind === "case" && <Link to={`/cases/${i.dedupe_key.split(":")[1]}`} className="chip strong"><span>Open the case</span></Link>}{i.kind === "setup" && <Link to="/settings" className="chip"><span>Open Settings</span></Link>}{i.kind === "uncertain" && <Link to={`/documents/${i.document_id}`} className="chip strong"><span>Check it</span></Link>}</div></div>
     <button className="icon" aria-label={`Dismiss: ${i.title}`} title="Dismiss" onClick={() => run(() => api(`/insights/${i.id}/dismiss`, { method: "POST" }))}><X size={16} /></button>
   </li>;
 }

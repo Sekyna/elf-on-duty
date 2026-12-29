@@ -77,6 +77,11 @@ export function findInsights(userId: string, today: string, prefs: Prefs): Found
     out.push({ dedupe_key: `recurring:${p.merchant}:${p.expected}`, kind: "pattern", severity: 1, title: `Your next ${p.merchant} bill should be due around ${formatDate(p.expected)}`,
       body: `I've seen ${p.count} monthly bills from them${p.typical ? `, averaging ${p.typical}` : ""}. The next one isn't in your paperwork yet.`, next_step: "Upload it when it arrives and I'll track the due date.", document_id: p.lastDoc.id, deadline_id: null });
 
+  for (const c of all<{ id: string; company: string; title: string; follow_ups: number; deadline_id: string | null; latest: string | null; event: string | null; drafted: number }>(`SELECT c.id, c.company, c.title, c.follow_ups, c.deadline_id,
+      (SELECT id FROM case_events WHERE case_id=c.id ORDER BY at DESC LIMIT 1) AS event, (SELECT summary FROM case_events WHERE case_id=c.id AND kind='reply' ORDER BY at DESC LIMIT 1) AS latest,
+      EXISTS (SELECT 1 FROM actions WHERE case_id=c.id AND status='awaiting_approval') AS drafted FROM cases c WHERE c.user_id=? AND c.status='your_turn' AND c.simulated=0`, userId))
+    out.push({ dedupe_key: `case:${c.id}:${c.event}`, kind: "case", severity: 3, title: `Your turn: ${c.title}`, body: c.latest ?? `No answer from ${c.company} yet.`, next_step: c.drafted ? "I've drafted an email for you to check." : "Open the case to decide what to do next.", document_id: null, deadline_id: null });
+
   const owner = get<{ kind: string }>("SELECT kind FROM users WHERE id = ?", userId)?.kind === "owner";
   if (owner && soon.length && !(prefs.email_enabled && prefs.email))
     out.push({ dedupe_key: "reminders-off", kind: "setup", severity: 1, title: "Email reminders aren't set up", body: `${soon.length === 1 ? "A deadline is" : `${soon.length} deadlines are`} coming up within a week, and I can only tell you here.`, next_step: "Add your email in Settings.", document_id: null, deadline_id: null });
