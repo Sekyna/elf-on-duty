@@ -30,7 +30,7 @@ export function CasePage({ id, me }: { id: string; me: Me }) {
   const { data: c, error, reload } = useApi(`/cases/${id}`), [busy, run] = useBusy(), [say, setSay] = useState(""), [close, setClose] = useState(false);
   if (!c) return <Loading error={error} retry={reload} />;
   const open = ["waiting", "your_turn"].includes(c.status), post = (p: string, body: object = {}, ok?: string) => run(() => api(`/cases/${id}/${p}`, { body }), ok), d = c.deadline, p = c.promise;
-  return <>
+  return <div data-demo-block={c.simulated || undefined}>
     <Link to="/cases" className="back"><ArrowLeft size={16} aria-hidden />All cases</Link>
     <header className="page"><h1>{c.title}</h1><p><em className={`tag ${c.status === "your_turn" ? "warn" : ""}`}>{state(c)}</em> Day {c.day} with {c.company}</p></header>
     {c.simulated && <p className="notice"><strong>This case is a simulation.</strong> The company is fictional, its emails were written for this demo, and nothing was sent. In a real workspace, your Elf reads actual replies.</p>}
@@ -38,7 +38,7 @@ export function CasePage({ id, me }: { id: string; me: Me }) {
     {!open && <p className="notice calm">{OUTCOME[c.outcome] ?? "Closed"}{c.amount && `, with ${money(c.amount, c.currency)} back`}. <button className="textbtn" disabled={busy} onClick={() => post("wait", {}, "Case reopened.")}>Reopen</button></p>}
     {d && <section className="panel"><h2>They want an answer by {day(d.due_date)}</h2><p>{d.explanation} {inDays(d.days)}.</p>{!!d.needs_confirmation && <ConfirmDate date={d.due_date} busy={busy} save={(date) => post("date", { date }, "Date confirmed.")} />}</section>}
     {p && <section className="panel"><h2>{p.title}</h2><p><strong>{p.days < 0 ? "Was promised by" : "Promised by"} {day(p.due_date)}, {inDays(p.days).toLowerCase()}.</strong> {p.explanation}</p>{!!p.needs_confirmation && <ConfirmDate label="Date they promised" date={p.due_date} busy={busy} save={(date) => post("date", { date, promise: true }, "Date confirmed.")} />}{open && !close && <div className="row" style={{ marginTop: 14 }}><button className="btn primary" onClick={() => setClose(true)}>It has arrived</button></div>}</section>}
-    {c.draft && <section><h2>Waiting for your approval</h2><DraftCard key={c.draft.id + c.draft.updated_at} action={c.draft} demo={!!me.savedQuestions} /></section>}
+    {c.draft && <section><h2>Waiting for your approval</h2><DraftCard key={c.draft.id + c.draft.updated_at} action={c.draft} demo={me.kind === "demo"} /></section>}
     <section><h2>What's happened so far</h2><ol className="mails">{[...c.events].reverse().map((e: any) => <li key={e.id} data-kind={e.kind}><span className="dot">{e.kind === "sent" ? <Send size={15} aria-hidden /> : <Reply size={15} aria-hidden />}</span><div>
       <p className="mail-head"><strong>{e.kind === "sent" ? `You wrote to ${c.company}` : `${c.company} replied`}</strong><time>{stamp(e.at)}</time></p>
       {e.kind === "reply" && !e.known_sender && <p className="notice">This came from {e.address}, not the address you wrote to. Make sure it's really them.</p>}
@@ -49,7 +49,7 @@ export function CasePage({ id, me }: { id: string; me: Me }) {
     {c.documents.length > 0 && <div className="row">{c.documents.map((x: any) => <DocChip key={x.id} id={x.id} title={x.title} type={x.doc_type} />)}</div>}
     {open && (!c.draft || c.simulated) && <form className="panel" onSubmit={async (e: FormEvent) => { e.preventDefault(); if (await post("draft", { say }, "Drafted. Please check it before it goes out.")) setSay(""); }}><h2>Write to {c.company}</h2><label htmlFor="say">What do you want to say?</label><textarea id="say" required rows={3} maxLength={1500} value={say} onChange={(e) => setSay(e.target.value)} placeholder="Tuesday works for the collection" /><button className="btn" disabled={busy}><Mail size={16} aria-hidden />{busy ? "Drafting" : "Draft it for me"}</button></form>}
     {open && <section className="panel"><h2>How did it end?</h2>{close ? <Settle c={c} busy={busy} save={(b) => post("settle", b, "Case closed.")} /> : <div className="row"><button className="btn primary" onClick={() => setClose(true)}>Close this case</button>{c.status === "your_turn" && <button className="btn" disabled={busy} onClick={() => post("wait", {}, "I'll keep watching.")}>Nothing to do, keep watching</button>}</div>}</section>}
-  </>;
+  </div>;
 }
 function ConfirmDate({ date, busy, save, label = "Date they want an answer by" }: { label?: string; date: string; busy: boolean; save: (d: string) => void }) {
   const [v, set] = useState(date);

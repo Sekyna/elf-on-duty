@@ -158,6 +158,7 @@ const MIGRATIONS = [
   `,
   `ALTER TABLE preferences ADD COLUMN schedule_minute INTEGER NOT NULL DEFAULT 0;`,
   `ALTER TABLE cases ADD COLUMN promise_id TEXT REFERENCES deadlines(id) ON DELETE SET NULL;`,
+  `ALTER TABLE ai_usage ADD COLUMN requests INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 let instance: DatabaseSync | null = null;

@@ -16,7 +16,7 @@ const srv = http.createServer(async (req, res) => {
 });
 await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
 const origin = `http://127.0.0.1:${(srv.address() as any).port}`;
-Object.assign(process.env, { ELF_DEMO_LIVE_AI: "1", ELF_ON_SPRITE: "1", ELF_GATEWAY: `${origin}/gw` });
+Object.assign(process.env, { ELF_DEMO_LIVE_AI: "1", ELF_GEMINI: "1", ELF_ON_SPRITE: "1", ELF_GATEWAY: `${origin}/gw` });
 after(() => srv.close());
 const { all, get } = await import("../src/db.ts");
 const { createUser } = await import("../src/demo.ts");

@@ -8,10 +8,14 @@ export const config = {
   dataDir: path.resolve(process.env.ELF_DATA_DIR ?? path.join(root, "data")),
   port: Number(process.env.PORT ?? 8080),
   model: process.env.ELF_MODEL ?? "claude-opus-5-6",
-  /** Which AI the owner's work goes to first when both are connected. The other one is the backup. */
+  /** Gemini is off unless this is set. Its free tier may not be offered to people in the UK, the EEA or Switzerland, and visitors use the live AI. */
+  gemini: process.env.ELF_GEMINI === "1",
+  /** Which AI is asked first when both are on. The other one is the backup. */
   aiFirst: process.env.ELF_AI_FIRST === "gemini" ? "gemini" as const : "openrouter" as const,
   /** Free model on OpenRouter. Set ELF_OPENROUTER_MODEL to nothing to turn it off. */
   openrouterModel: process.env.ELF_OPENROUTER_MODEL ?? "particle-ai/particle-1:free",
+  /** OpenRouter passes a request on to this one when the first is busy. It still counts as one request. */
+  openrouterBackup: process.env.ELF_OPENROUTER_BACKUP ?? "nvidia/nemotron-3.5-super-vl:free",
   openrouterName: process.env.ELF_OPENROUTER_NAME ?? "Particle 1",
   /** Scales the pauses between retries; tests set it to 0. */
   retryWait: Number(process.env.ELF_RETRY_WAIT ?? 1),
@@ -27,6 +31,8 @@ export const config = {
   automationName: "elf-shift",
   maxUploadBytes: 15 * 1024 * 1024,
   maxDocsPerUser: 1000,
-  /** Visitors get saved AI results unless this is set. Only set it with a paid AI plan: Gemini's free tier may not serve the public everywhere. */
-  demo: { liveAi: process.env.ELF_DEMO_LIVE_AI === "1", maxDocs: 25, aiCallsPerDay: 25, aiCallsPerDayAllDemos: 300, ttlDays: 3 },
+  /** What OpenRouter allows in a day (UTC) on free models: 50, or more once credit has been bought. Everyone shares it, so visitors may use 70%, and stop while a tenth is left for the owner. */
+  requestsPerDay: Number(process.env.ELF_OPENROUTER_DAILY ?? 50),
+  /** Visitors use the live AI. Set ELF_DEMO_LIVE_AI=0 to show them saved results only. */
+  demo: { liveAi: process.env.ELF_DEMO_LIVE_AI !== "0", requestShare: 0.7, requestStop: 0.9, requestsEach: 15, maxDocs: 25, aiCallsPerDay: 25, aiCallsPerDayAllDemos: 300, ttlDays: 3 },
 };

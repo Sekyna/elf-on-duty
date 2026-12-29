@@ -1,10 +1,11 @@
 import { config } from "../config.ts";
 import { connectionTo, ConnectorError } from "../connectors/gateway.ts";
 import type { User } from "../types.ts";
-import { AiError } from "./client.ts";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { AiError, spendRequest } from "./client.ts";
 
 /**
- * A free model on OpenRouter. Only for the owner: visitors would share its 50 requests a day. OpenRouter lists the
+ * A free model on OpenRouter. The owner and visitors share its daily allowance (see spendRequest). OpenRouter lists the
  * free version as one that may train on what it is sent, so the app asks for sample papers only. Measured on the
  * sample papers, it reads best with the JSON Schema written into the prompt rather than enforced by the API.
  */
@@ -13,24 +14,29 @@ const HOST = "openrouter.ai";
 
 export const openrouter = (fresh = false) => connectionTo(HOST, fresh);
 export async function usesOpenRouter(user: User): Promise<boolean> {
-  return user.kind === "owner" && !!config.openrouterModel && !!(await openrouter());
+  return (user.kind === "owner" || config.demo.liveAi) && !!config.openrouterModel && !!(await openrouter());
 }
+/** Whose work a request is for, so it can be counted. */
+export const onBehalfOf = new AsyncLocalStorage<User>();
 /** This model can't open the paper, but another one might. */
 export class CantRead extends AiError {}
 
 export async function askRouter(messages: Message[], quick: boolean, extra: { tools?: object[]; plugins?: object[] } = {}): Promise<Message> {
   const base = await openrouter();
   if (!base) throw new ConnectorError("The openrouter connector isn't connected.", 0);
-  const body = JSON.stringify({ model: config.openrouterModel, messages, max_tokens: 8000, reasoning: { effort: "low" }, ...extra });
+  const body = JSON.stringify({ model: config.openrouterModel, ...(config.openrouterBackup ? { models: [config.openrouterModel, config.openrouterBackup] } : {}), messages, max_tokens: 8000, reasoning: { effort: "low" }, ...extra });
   const waits = quick ? [3000] : [3000, 8000]; // no long waits when another AI is ready
   for (let i = 0; ; i++) {
     let r: Response, j: any;
+    const user = onBehalfOf.getStore();
+    if (user) spendRequest(user); // failed tries count too
     try {
       r = await fetch(`${base}/v1/chat/completions`, { method: "POST", headers: { "content-type": "application/json" }, body, signal: AbortSignal.timeout(60_000) });
       j = await r.json();
     } catch (e) { throw new ConnectorError(`openrouter did not answer: ${(e as Error).message}`, 0); }
     const status = r.ok ? Number(j.error?.code ?? 200) : r.status;
     if (status === 200) {
+      if (config.openrouterBackup && j.model === config.openrouterBackup) console.log("openrouter: the backup model answered");
       const c = j.choices?.[0];
       if (c?.finish_reason === "content_filter" || c?.message?.refusal) throw new AiError("The AI declined to process this one.");
       if (!c?.message || c.finish_reason === "length") throw new Error(`openrouter ended with ${c?.finish_reason}`);
@@ -51,7 +57,7 @@ export async function routerForm(quick: boolean, system: string, text: string, s
     { role: "system", content: `${system}\n\nReply with one JSON object only, no code fences, matching this JSON Schema:\n${JSON.stringify(schema)}` },
     { role: "user", content: [...file, { type: "text", text }] },
   ], quick, pdf ? { plugins: [{ id: "file-parser", pdf: { engine: "cloudflare-ai" } }] } : {});
-  if (pdf && !hasText(m.annotations)) throw new CantRead("This looks like a scan, and only Gemini can read those. I'll try again on my next shift.", true, true);
+  if (pdf && !hasText(m.annotations)) throw config.gemini ? new CantRead("This looks like a scan, and only Gemini can read those. I'll try again on my next shift.", true, true) : new CantRead("This PDF looks like a scan, and I can't read the words in it. Try a PDF with real text, or a clear photo.");
   const s = String(m.content ?? "");
   return JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1));
 }

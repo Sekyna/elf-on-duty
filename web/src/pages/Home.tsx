@@ -33,7 +33,7 @@ export function HomePage({ me, onUpload }: { me: Me; onUpload: () => void }) {
 
     {h.kind === "demo" && <HandsOn saved={!!me.savedQuestions} />}
 
-    {h.drafts.length > 0 && <section><h2>Waiting for your approval</h2>{h.drafts.map((a: any) => <DraftCard key={a.id} action={a} demo={!!me.savedQuestions} />)}</section>}
+    {h.drafts.length > 0 && <section><h2>Waiting for your approval</h2>{h.drafts.map((a: any) => <DraftCard key={a.id} action={a} demo={me.kind === "demo"} />)}</section>}
 
     {(h.cases.length > 0 || h.won.length > 0) && <section><header className="between"><h2>On the case</h2><Link to="/cases" className="more">All cases <ArrowRight size={15} aria-hidden /></Link></header><Won won={h.won} sample={h.kind === "demo"} /><CaseList cases={h.cases.slice(0, 3)} /></section>}
 
@@ -69,6 +69,6 @@ function HandsOn({ saved }: { saved: boolean }) {
   if (!data) return null;
   const give = (t: string) => run(async () => { const r = await api(`/samples/laptop-${t}/use`, { method: "POST" }); toast(saved ? "Handed over. Opening the saved reading." : "Handed over. Reading it now."); go(`/documents/${r.id}`); });
   if (have("receipt") && have("warranty")) return <section className="handson" data-demo-ok><div><h2>Now ask about the laptop</h2><p>The Elf has read both documents and matched them. Ask what you should know, then have it draft a warranty claim.</p></div><div className="row"><button className="btn primary" onClick={() => go("/ask")}>Ask your Elf</button></div></section>;
-  return <section className="handson" data-demo-ok><div><h2>See it read something new</h2><p>Hand over a sample laptop receipt, then its warranty. {saved ? "You'll see what Gemini read from each one in an earlier run, then the Elf works out live that they belong together." : "The Elf reads each one for real and works out that they belong together."}</p></div>
+  return <section className="handson" data-demo-ok><div><h2>See it read something new</h2><p>Hand over a sample laptop receipt, then its warranty. {saved ? "You'll see what the AI read from each one in an earlier run, then the Elf works out live that they belong together." : "The Elf reads each one for real and works out that they belong together."}</p></div>
     <div className="row"><button className="btn primary" disabled={busy || have("receipt")} onClick={() => give("receipt")}>{have("receipt") ? "Receipt handed over" : "Hand over the receipt"}</button><button className="btn" disabled={busy || have("warranty")} onClick={() => give("warranty")}>{have("warranty") ? "Warranty handed over" : "Hand over the warranty"}</button></div></section>;
 }

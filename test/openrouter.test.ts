@@ -19,7 +19,7 @@ const srv = http.createServer(async (req, res) => {
 });
 await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
 const origin = `http://127.0.0.1:${(srv.address() as any).port}`;
-Object.assign(process.env, { ELF_DEMO_LIVE_AI: "1", ELF_ON_SPRITE: "1", ELF_RETRY_WAIT: "0", ELF_GATEWAY: `${origin}/gw` });
+Object.assign(process.env, { ELF_DEMO_LIVE_AI: "1", ELF_GEMINI: "1", ELF_ON_SPRITE: "1", ELF_RETRY_WAIT: "0", ELF_GATEWAY: `${origin}/gw` });
 after(() => srv.close());
 const { all, get } = await import("../src/db.ts");
 const { createUser } = await import("../src/demo.ts");
@@ -88,7 +88,8 @@ test("when both are out of allowance the paper waits and uses up no tries", asyn
   assert.equal(await processDocument(owner, id), false);
   assert.equal(sent.length, 1); assert.equal(doc(id).status, "queued"); assert.equal(doc(id).attempts, 0); assert.match(doc(id).error, /Neither AI.*free allowance/);
 });
-test("visitors never reach OpenRouter", async () => {
+test("visitors never reach OpenRouter when live AI is off for them", async () => {
+  config.demo.liveAi = false; after(() => { config.demo.liveAi = true; });
   assert.equal(await processDocument(visitor, await add(visitor, "laptop-receipt")), false);
   assert.equal(sent.length, 0);
 });

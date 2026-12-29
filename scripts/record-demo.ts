@@ -1,7 +1,7 @@
 /**
  * Records the public demo's AI results from a real run, using only the built-in sample papers.
  * Run it on a Sprite with an AI connector and a throwaway data folder:
- *   ELF_DEMO_LIVE_AI=1 ELF_DATA_DIR=$(mktemp -d) node scripts/record-demo.ts > src/ai/saved-demo.json
+ *   ELF_GEMINI=1 ELF_DATA_DIR=$(mktemp -d) node scripts/record-demo.ts > src/ai/saved-demo.json
  */
 import { config } from "../src/config.ts";
 import { all, get, run } from "../src/db.ts";

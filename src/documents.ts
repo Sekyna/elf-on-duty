@@ -4,7 +4,7 @@ import { log } from "./activity.ts";
 import { cleanName, deleteFile, readFile, saveFile, UserError } from "./storage.ts";
 import { extract, normalise, validate } from "./ai/extract.ts";
 import { AiError } from "./ai/client.ts";
-import { savedOnly, savedReading } from "./ai/saved.ts";
+import { forVisitor, savedOnly, savedReading } from "./ai/saved.ts";
 import { formatDate, today } from "./dates.ts";
 import { fieldsOf, linkedDocs, syncDeadlines } from "./deadlines.ts";
 import { linkDocument } from "./relations.ts";
@@ -65,10 +65,14 @@ export async function processDocument(user: User, id: string): Promise<boolean> 
   const before = getDoc(user.id, id)?.error;
   const doc = get<Doc>("UPDATE documents SET status='processing', claimed_at=?, attempts=attempts+1, error=NULL WHERE id=? AND user_id=? AND status='queued' RETURNING *", now(), id, user.id);
   if (!doc) return false;
-  const saved = savedOnly(user);
+  const visitor = user.kind === "demo"; let saved = savedOnly(user);
   if (!before) log(user.id, "reading", `${saved ? "Opening the saved reading of" : "Reading"} "${doc.title}".`, { status: "working", documentId: id });
   try {
-    const raw = saved ? savedReading(user, doc) : await extract(user, doc.mime, readFile(doc.file), id);
+    const raw = saved ? savedReading(user, doc) : await extract(user, doc.mime, readFile(doc.file), id).catch((e) => {
+      if (!visitor || doc.source !== "sample" || !(e instanceof AiError)) throw e;
+      log(user.id, "reading", "The live AI couldn't read this one just now, so I'm using a reading saved from an earlier real run.", { documentId: id });
+      saved = true; return savedReading(user, doc);
+    });
     const fields = validate(raw, today(user.timezone));
     if (!getDoc(user.id, id)) return false; // deleted while being read
     tx(() => {
@@ -85,7 +89,8 @@ export async function processDocument(user: User, id: string): Promise<boolean> 
   } catch (e) {
     const err = e instanceof AiError ? e : new AiError("Something went wrong while reading this document.");
     if (!(e instanceof AiError)) console.error("processing failed:", e);
-    const retry = err.setup || (err.transient && doc.attempts < MAX_TRIES);
+    if (visitor) err.message = forVisitor(err.message);
+    const retry = !visitor && (err.setup || (err.transient && doc.attempts < MAX_TRIES)); // visitors get a Try again button instead of retries that use up everyone's allowance
     run("UPDATE documents SET status=?, error=?, claimed_at=NULL, attempts=attempts-? WHERE id=?", retry ? "queued" : "failed", err.message, err.setup ? 1 : 0, id);
     if (before !== err.message) log(user.id, "reading", `Couldn't read "${doc.title}". ${err.message}`, { status: "error", documentId: id });
     return false;

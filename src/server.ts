@@ -20,7 +20,7 @@ import { ensureSchedule, keepAwake, readAutomation } from "./schedule.ts";
 import { createDemo, createUser } from "./demo.ts";
 import { buildSamples, HANDS_ON, renderSample } from "./samples.ts";
 import { ask } from "./ai/chat.ts";
-import { SAVED_QUESTIONS, savedAnswer, savedOnly } from "./ai/saved.ts";
+import { SAVED_QUESTIONS, savedOnly, visitorAnswer } from "./ai/saved.ts";
 import { AiError } from "./ai/client.ts";
 import { accountView, checkLogin, confirmRecovery, forgot, needsUsername, resetPassword, saveAccount } from "./account.ts";
 import { approveAndSend, mustAction } from "./actions.ts";
@@ -43,6 +43,7 @@ app.use("*", async (c, next) => {
   await next();
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Referrer-Policy", "no-referrer");
+  c.header("X-Robots-Tag", "noindex, nofollow"); // the address is shared by hand, so keep it out of search results
   if (!c.res.headers.has("Content-Security-Policy"))
     c.header("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'");
 });
@@ -271,27 +272,28 @@ api.delete("/deadlines/:id", (c) => {
 });
 
 /* ---------- Ask ---------- */
-api.get("/chat", (c) => c.json({ messages: all<any>("SELECT * FROM (SELECT * FROM chat_messages WHERE user_id=? ORDER BY id DESC LIMIT 60) ORDER BY id", uid(c)).map((m) => ({ ...m, refs: JSON.parse(m.refs), action: m.action_id ? get("SELECT * FROM actions WHERE id=?", m.action_id) ?? null : null })) }));
+api.get("/chat", (c) => c.json({ busy: asking.has(uid(c)), messages: all<any>("SELECT * FROM (SELECT * FROM chat_messages WHERE user_id=? ORDER BY id DESC LIMIT 60) ORDER BY id", uid(c)).map((m) => ({ ...m, refs: JSON.parse(m.refs), action: m.action_id ? get("SELECT * FROM actions WHERE id=?", m.action_id) ?? null : null })) }));
 const asking = new Set<string>();
 api.post("/chat", async (c) => {
   const b = await body(c, z.object({ text: z.string().trim().min(1).max(2000) })), u = c.get("user");
   if (asking.has(u.id)) throw new UserError("One question at a time, please. I'm still on the last one.", 409);
   asking.add(u.id);
   return streamSSE(c, async (s) => {
+    const ping = setInterval(() => void s.writeSSE({ event: "ping", data: "1" }), 5000); // proxies may close a quiet connection
     try {
-      const r = await (savedOnly(u) ? savedAnswer : ask)(u, b.text, (label) => void s.writeSSE({ event: "step", data: JSON.stringify(label) }));
+      const r = await (u.kind === "demo" ? visitorAnswer : ask)(u, b.text, (label) => void s.writeSSE({ event: "step", data: JSON.stringify(label) }));
       await s.writeSSE({ event: "answer", data: JSON.stringify({ ...r, action: r.actionId ? mustAction(u, r.actionId) : null }) });
       review(u);
     } catch (e) {
       await s.writeSSE({ event: "problem", data: JSON.stringify(e instanceof AiError || e instanceof UserError ? e.message : "Something went wrong on my side.") });
-    } finally { asking.delete(u.id); }
+    } finally { clearInterval(ping); asking.delete(u.id); }
   });
 });
 api.delete("/chat", (c) => { run("DELETE FROM chat_messages WHERE user_id=?", uid(c)); return c.json({ ok: true }); });
 
 /* ---------- Voice ---------- */
 // Only for the owner, because every use spends credit. Visitors see the buttons and get the "Demo only" answer above.
-const ownVoice: MiddlewareHandler<Env> = async (c, next) => { if (c.get("user").kind !== "owner") throw new UserError("Voice isn't available in demo workspaces.", 403); await next(); };
+const ownVoice: MiddlewareHandler<Env> = async (c, next) => { if (c.get("user").kind !== "owner") return c.json({ error: "Demo only: voice is switched off for visitors.", demoOnly: true }, 403); await next(); };
 api.post("/voice/transcribe", ownVoice, bodyLimit({ maxSize: MAX_CLIP, onError: () => { throw new UserError("That recording is too long. Please keep it under a minute.", 413); } }), async (c) => c.json({ text: await transcribe(await c.req.arrayBuffer(), c.req.header("content-type") ?? "") }));
 api.post("/voice/speak", ownVoice, async (c) => c.body(new Uint8Array(await speak((await body(c, z.object({ text: z.string().trim().min(1).max(20_000) }))).text)), 200, { "Content-Type": "audio/mpeg" }));
 
@@ -361,7 +363,7 @@ api.get("/settings", async (c) => {
     kind: u.kind, name: u.name, timezone: u.timezone, onSprite: config.onSprite, email: p.email, email_enabled: !!p.email_enabled, attach_documents: !!p.attach_documents, offsets: JSON.parse(p.offsets), muted_types: JSON.parse(p.muted_types),
     schedule: p.schedule, schedule_hour: p.schedule_hour, schedule_minute: p.schedule_minute, schedule_paused: !!p.schedule_paused, automation: auto,
     account: owner ? accountView(u) : null,
-    connectors: owner ? { box: view(box), agentmail: view(mail), gemini: view(gem), deepgram: view(voice), openrouter: { state: !config.onSprite ? "unavailable" : router ? "connected" : "available" }, claude: view(claudeKey?.state === "connected" ? claudeKey : claudeOne) } : null,
+    connectors: owner ? { box: view(box), agentmail: view(mail), ...(config.gemini ? { gemini: view(gem) } : {}), deepgram: view(voice), openrouter: { state: !config.onSprite ? "unavailable" : router ? "connected" : "available" }, claude: view(claudeKey?.state === "connected" ? claudeKey : claudeOne) } : null,
     memories: all("SELECT id, text, created_at FROM memories WHERE user_id=? ORDER BY created_at DESC", u.id),
   });
 });

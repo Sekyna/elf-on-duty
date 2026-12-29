@@ -40,9 +40,10 @@ function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void })
   useEffect(() => { document.title = `${infoTitle(at) ?? (at === "/cases" ? "On the case" : NAV.find((n) => n[0] === at)?.[1] ?? "Home")} · Elf on Duty`; }, [at]);
   const saved = !!me.savedQuestions, [blocked, setBlocked] = useState(false);
   useEffect(() => { const show = () => setBlocked(true); window.addEventListener("elf:demo-only", show); return () => window.removeEventListener("elf:demo-only", show); }, []);
-  // In the public demo every control on the page is shown but blocked, unless it is marked data-demo-ok. The server refuses the same actions.
+  // Visitors see every feature. With live AI, only controls marked data-demo-block are blocked; with saved results only, everything is, unless marked data-demo-ok. The server refuses the same actions.
+  const shut = (t: Element) => saved ? !t.closest("[data-demo-ok]") : me.kind === "demo" && !!t.closest("[data-demo-block]");
   const guard = (e: SyntheticEvent) => {
-    if (!saved || !(e.target as Element).closest("button, input, select, textarea, label, form, a[href^='mailto:']") || (e.target as Element).closest("[data-demo-ok]")) return;
+    if (!(e.target as Element).closest("button, input, select, textarea, label, form, a[href^='mailto:']") || !shut(e.target as Element)) return;
     if (e.type === "click" && !(e.target as Element).closest("button, input, select, textarea, label, a")) return;
     e.preventDefault(); e.stopPropagation();
     if (e.type !== "mousedown") demoOnly();
@@ -62,14 +63,14 @@ function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void })
         <div className="aside-foot"><span>{me.kind === "demo" ? "Demo workspace" : me.name}</span><button className="icon" onClick={onOut} title={me.kind === "demo" ? "Leave the demo" : "Sign out"} aria-label={me.kind === "demo" ? "Leave the demo" : "Sign out"}><LogOut size={17} /></button></div>
       </aside>
       <div className="column">
-        {me.kind === "demo" && <p className="demo-bar"><strong>Demo workspace.</strong> Sample paperwork from fictional companies, visible only to you and removed after a few days.{saved && " What the AI read and wrote is saved from an earlier real run with Google Gemini. Matching, dates, reminders and scheduled checks run live."}</p>}
-        {me.freeAi && <p className="demo-bar"><strong>Use sample papers only.</strong> Documents and questions here go to free AI services: Particle 1 through OpenRouter, or Google Gemini. These companies may use them to improve their products, and people may review them.</p>}
+        {me.kind === "demo" && <p className="demo-bar"><strong>Demo workspace.</strong> Sample paperwork from fictional companies, visible only to you and removed after a few days.{saved && " What the AI read and wrote is saved from an earlier real run. Matching, dates, reminders and scheduled checks run live."}</p>}
+        {me.freeAi && <p className="demo-bar"><strong>Use sample papers only.</strong> Documents and questions here go to free AI models, Particle 1 and Nemotron, through OpenRouter. The companies behind them may use them to improve their products, and people may review them.</p>}
         <div className="topbar"><Link to="/" className="brand small"><img src="/elf.svg" alt="" width={30} height={30} /><span>Elf on Duty</span></Link><div className="top-actions"><Link to="/ask" className="ask-link" aria-current={at === "/ask" ? "page" : undefined}><MessageCircle size={18} aria-hidden />Ask your Elf</Link><Bells /></div></div>
         <main id="main" tabIndex={-1} onMouseDownCapture={guard} onClickCapture={guard} onSubmitCapture={guard}>{page}</main>
         <Footer path={at} />
       </div>
       <button className="fab" onClick={pick} aria-label="Upload documents"><Upload size={22} /></button>
-      {blocked && <Dialog title="Demo only" onClose={() => setBlocked(false)}><p>This feature is switched off in the public demo. You can still hand over the sample papers on Home and pick a question in Ask your Elf.</p></Dialog>}
+      {blocked && <Dialog title="Demo only" onClose={() => setBlocked(false)}><p>{saved ? "This feature is switched off in the public demo. You can still hand over the sample papers on Home and pick a question in Ask your Elf." : "This part only works in the owner's workspace. You can still upload a sample paper, ask your Elf anything and change dates or details."}</p></Dialog>}
       {over && <div className="drop"><div><Elf mood="working" size={130} /><h2>Hand it over</h2><p>PDF, PNG or JPG, up to 15 MB each</p></div></div>}
     </div>
   );

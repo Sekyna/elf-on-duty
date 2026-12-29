@@ -13,14 +13,14 @@ Hand your Elf a receipt, bill, warranty or subscription. It reads the document, 
 ## Try it in 60 seconds
 
 1. Open the [app](https://use-elf-on-duty.fly.dev) and choose **Try the demo**.
-2. On **Home**, choose **Hand over the receipt**. The Elf opens its reading of a sample laptop receipt.
+2. On **Home**, choose **Hand over the receipt**. The Elf reads a sample laptop receipt, which takes 10 to 40 seconds.
 3. Back on **Home**, choose **Hand over the warranty**. It matches the two and starts watching the expiry date.
-4. In **Ask your Elf**, pick **"What should I know about my laptop?"** and follow the references. Then pick the warranty claim question: the draft waits for approval.
+4. In **Ask your Elf**, pick **"What should I know about my laptop?"** and follow the references. Then pick the warranty claim question: the draft waits for approval. You can also ask anything else, or upload a sample paper of your own.
 5. Open **On the case** from **Home** to see how it follows a refund a company has promised.
 
 To see it work alone, close the browser and come back after the next hourly check. **Activity** shows what it did while you were away.
 
-The demo's AI readings and answers are saved from a real run, and its cases are labelled simulations. Anything that would add, change or send something shows a "Demo only" message.
+The AI is live in the demo, so use sample papers only. All visitors share a small free daily allowance. When it runs out, the sample papers and the suggested laptop and headphones questions open results saved from an earlier real run, and say so. The demo's cases are labelled simulations. Email, voice, the wake-up times and account settings show a "Demo only" message.
 
 | Following a promised refund | Answers with references, by text or voice |
 |---|---|
@@ -48,7 +48,7 @@ Run on the live Sprite on 28 and 29 December 2026 (times in UTC), using fictiona
 | Laptop demo with real Gemini | Read a receipt and warranty, matched them by serial number, answered with references, drafted a claim that waits for approval | [4-gemini-demo.txt](docs/evidence/4-gemini-demo.txt) |
 | Email | AgentMail sent a test email, and it arrived | [5-test-email.txt](docs/evidence/5-test-email.txt) |
 | **The whole job, unattended** | With the app closed, the Sprite slept for 16 minutes and woke on schedule. In 11 seconds it collected a sample receipt from Box, read it with Gemini, found the return window closing in 2 days, and sent one reminder email with the receipt attached. The recipient confirmed it arrived | [6-unattended-reminder.txt](docs/evidence/6-unattended-reminder.txt) |
-| Public demo, signed out | Pages load, a visitor gets the saved laptop answer, and every change, upload and email is refused. The visitor made no AI calls | [7-public-demo.txt](docs/evidence/7-public-demo.txt) |
+| Public demo with saved results only | How the demo worked before live AI: a visitor got the saved laptop answer, and every change, upload and email was refused | [7-public-demo.txt](docs/evidence/7-public-demo.txt) |
 | The next check after a reminder | Sent the planned 1-day reminder and didn't repeat the earlier one | [8-next-reminder.txt](docs/evidence/8-next-reminder.txt) |
 | Reading accuracy | Gemini read all 29 checked details correctly across four sample PDFs and one photo-style image | [9-reading-accuracy.txt](docs/evidence/9-reading-accuracy.txt) |
 | OpenRouter with Gemini as backup | OpenRouter read papers, answered and drafted a claim. When it was made unavailable, Gemini took over and the activity log said so | [10-openrouter.txt](docs/evidence/10-openrouter.txt) |
@@ -78,7 +78,7 @@ Browser ──► http service (src/server.ts) ──┐
 Sprites Automation ──► src/agent/run.ts ───┘
    wakes the Sprite        one "shift"
                                 │
-                                └──► Sprites connectors: OpenRouter, Gemini, Box, AgentMail, Deepgram
+                                └──► Sprites connectors: OpenRouter, Box, AgentMail, Deepgram
 ```
 
 - **The agent does not depend on the web app.** The automation starts `src/agent/run.ts` as its own process.
@@ -91,20 +91,19 @@ Sprites Automation ──► src/agent/run.ts ───┘
 | Connector | Used for |
 |---|---|
 | OpenRouter (custom API) | Reading documents, answering questions, wording drafts |
-| Gemini | The backup when OpenRouter can't do a job, and the one that reads scans |
 | Box | Filing a copy of each document, and collecting files dropped in an "Inbox" folder |
 | AgentMail | Reminder emails, messages you have approved, and the replies to them |
 | Deepgram | Turning a spoken question into text, and reading answers aloud. Every request opts out of model training, and the app doesn't keep recordings |
 
 ## Models and data
 
-**OpenRouter** comes first, with Particle AI's free `particle-ai/particle-1:free` (change with `ELF_OPENROUTER_MODEL`). Without credit, it allows 50 free requests a day: a document takes one, a question two to five. OpenRouter lists this free version as one that may train on what it is sent, so your OpenRouter privacy settings must allow that for free models. Use sample documents only; the app shows a warning. PDFs are turned into text by OpenRouter's Cloudflare converter first.
+**OpenRouter** does the work, with Particle AI's free `particle-ai/particle-1:free` (change with `ELF_OPENROUTER_MODEL`). When that is busy, OpenRouter passes the request to NVIDIA's free `nvidia/nemotron-3.5-super-vl:free` (`ELF_OPENROUTER_BACKUP`). Free models may keep and train on what they are sent, so your OpenRouter privacy settings must allow that. Use sample documents only; the app shows a warning. PDFs are turned into text by OpenRouter's Cloudflare converter first, so a scanned PDF with no text in it can't be read. Photos can.
 
-If OpenRouter can't be reached, is out of allowance or returns something unusable, Gemini does the job and the activity log says so. A refusal is never passed on. To put Gemini first, set `ELF_AI_FIRST=gemini`.
+Without credit, OpenRouter allows 50 free requests a day. A document takes one, a question two to five. If your account allows more, set `ELF_OPENROUTER_DAILY`.
 
-**Gemini** (`gemini-3.5-flash-lite`, falling back to other Flash models when it is busy; change with `ELF_GEMINI_MODELS`). On the free tier, Google may use and review what the app sends, so use sample documents only; the app shows a warning. Google's terms also require a paid key before you offer the app to people in the UK, the EEA or Switzerland. With a paid key, set `ELF_GEMINI_PAID=1` to remove the warning.
+**Gemini** is off. Its free tier can't be offered to people in the UK, the EEA or Switzerland. With a paid key, add its connector and set `ELF_GEMINI=1` and `ELF_GEMINI_PAID=1` to use it as a backup. The earlier tests above that name Gemini were run before it was switched off.
 
-**Claude**, when neither of those is connected.
+**Claude**, when none of those is connected.
 It uses `claude-opus-5-6`, which requires 30-day data retention. If the model declines a request, the API may use a fallback model.
 
 ## Run it locally
@@ -137,7 +136,7 @@ bash scripts/deploy.sh use-elf-on-duty
 
 The script builds the app, copies it over, starts the `http` service and leaves existing data alone. The app then creates its own hourly `elf-shift` automation.
 
-1. In the Fly dashboard, open **Sprites → Connectors**, add OpenRouter (as a **Custom API** with the base URL `https://openrouter.ai/api`), Gemini, Box, AgentMail and, for voice, Deepgram, and give the `use-elf-on-duty` Sprite access to each.
+1. In the Fly dashboard, open **Sprites → Connectors**, add OpenRouter (as a **Custom API** with the base URL `https://openrouter.ai/api`), Box, AgentMail and, for voice, Deepgram, and give the `use-elf-on-duty` Sprite access to each.
 2. Create your one-time owner link, using your Sprite's own URL:
 
    ```bash
@@ -148,10 +147,11 @@ The script builds the app, copies it over, starts the `http` service and leaves 
 
 The URL is private to your Fly organization by default. Making it public lets anyone try the demo. Demo workspaces are separate from yours, can't send email or reach Box, and are removed after 3 days.
 
-**The public demo doesn't call the AI.** Visitors see document readings, answers and a claim draft recorded from a real Gemini run on the sample papers, and the app labels them as saved. Matching, dates, reminders and scheduled checks run live. Visitors can see every feature, but anything that would add, change or send something shows a "Demo only" pop-up, and the server refuses it too. Live AI is off for visitors because Gemini's free tier can't be offered to users in the UK, EEA or Switzerland, and all visitors would share OpenRouter's 50 free requests a day. The owner's workspace uses the AI live.
+**The public demo uses the AI live, within limits.** Visitors and the owner share one OpenRouter allowance, so every request is counted. Each demo gets up to 15 a day, all demos together 70% of the allowance, and visitors stop when 90% of it is gone, which keeps some for the owner. After that, the sample papers and suggested laptop and headphones questions open results recorded from an earlier real run, labelled as saved. Visitors see every feature except the connections. The parts that need the owner's account, such as email and voice, show a "Demo only" pop-up, and the server refuses them too.
 
-- To record the results again, run `scripts/record-demo.ts` (instructions are in the file).
-- To give visitors live AI, use a paid plan and set `ELF_DEMO_LIVE_AI=1`. Each demo is then limited to 25 AI calls a day, and all demos together to 300.
+- To show visitors saved results only, set `ELF_DEMO_LIVE_AI=0`.
+- To record those results again, run `scripts/record-demo.ts` (instructions are in the file).
+- The app asks search engines not to list it.
 
 ## Short public address (optional)
 

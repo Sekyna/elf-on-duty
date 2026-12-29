@@ -29,14 +29,28 @@ export async function claude(): Promise<{ client: Anthropic; base: Base }> {
   throw new AiError("I can't read or think yet: no AI connector is connected.", true, true);
 }
 
+const utcDay = () => new Date().toISOString().slice(0, 10); // OpenRouter's allowance starts again at midnight UTC
+/** One question can take several requests, so requests are what is counted against the shared allowance. */
+const requests = (where: string, ...args: string[]) => get<{ n: number }>(`SELECT COALESCE(SUM(requests),0) AS n FROM ai_usage JOIN users ON users.id = user_id WHERE day = ? AND ${where}`, utcDay(), ...args)!.n;
+const allowanceGone = () => new AiError("Visitors have used up today's shared allowance for live answers. It starts again at midnight UTC. Until then, the sample laptop papers and the suggested laptop and headphones questions open saved results.");
+const nearlyOut = () => requests("1=1") >= Math.floor(config.requestsPerDay * config.demo.requestStop);
+
+/** Called for every request to the shared free model. The owner is never stopped here. */
+export function spendRequest(user: User) {
+  if (user.kind === "demo" && nearlyOut()) throw allowanceGone();
+  run("INSERT INTO ai_usage(user_id, day, calls, requests) VALUES (?,?,0,1) ON CONFLICT(user_id, day) DO UPDATE SET requests = requests + 1", user.id, utcDay());
+}
+
 export function spendCall(user: User) {
-  const day = new Date().toISOString().slice(0, 10);
+  const day = utcDay();
   if (user.kind === "demo") {
     // Every AI call passes through here, so this holds even if a caller forgets to use the saved results.
     if (!config.demo.liveAi) throw new AiError("This public demo uses saved results and doesn't call the AI.");
     const mine = get<{ calls: number }>("SELECT calls FROM ai_usage WHERE user_id = ? AND day = ?", user.id, day)?.calls ?? 0;
     const total = all<{ n: number }>("SELECT COALESCE(SUM(calls),0) AS n FROM ai_usage JOIN users ON users.id = user_id WHERE kind = 'demo' AND day = ?", day)[0]!.n;
     if (mine >= config.demo.aiCallsPerDay || total >= config.demo.aiCallsPerDayAllDemos) throw new AiError("This demo has used up its thinking for today. Please come back tomorrow.");
+    if (requests("user_id = ?", user.id) >= config.demo.requestsEach) throw new AiError("This demo workspace has used its share of live answers for today, so that others can try it too. It starts again at midnight UTC.");
+    if (nearlyOut() || requests("kind = 'demo'") >= Math.floor(config.requestsPerDay * config.demo.requestShare)) throw allowanceGone();
   }
   run("INSERT INTO ai_usage(user_id, day, calls) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET calls = calls + 1", user.id, day);
 }

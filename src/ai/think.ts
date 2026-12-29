@@ -6,20 +6,20 @@ import { config } from "../config.ts";
 import { call, ConnectorError, connector } from "../connectors/gateway.ts";
 import type { User } from "../types.ts";
 import { log } from "../activity.ts";
-import { askRouter, CantRead, routerForm, usesOpenRouter, type Message } from "./openrouter.ts";
+import { askRouter, CantRead, onBehalfOf, routerForm, usesOpenRouter, type Message } from "./openrouter.ts";
 import { AiError, checkStop, claude, explainAiError } from "./client.ts";
 
 /**
  * The three ways the Elf uses a model: fill in a form, write a line, or work with tools.
- * For the owner that is OpenRouter's free model, with Gemini as the backup
- * (ELF_AI_FIRST=gemini swaps them). Claude is used when neither is connected. Everything around the model stays the same.
+ * That is OpenRouter's free model. Gemini can be switched on as its backup (ELF_GEMINI=1), or put first
+ * (ELF_AI_FIRST=gemini). Claude is used when neither is available. Everything around the model stays the same.
  */
 export interface Paper { mime: string; bytes: Buffer }
 interface Job { system: string; text: string; effort: "low" | "medium"; maxTokens: number }
 type Tool = BetaRunnableTool<any>;
 export interface Turn { role: "user" | "assistant"; text: string }
 
-export const usesGemini = async () => config.onSprite && (await connector("gemini")).state === "connected";
+export const usesGemini = async () => config.gemini && config.onSprite && (await connector("gemini")).state === "connected";
 
 /* ---------- Gemini (generateContent, the endpoint Fly's connector forwards) ---------- */
 interface Part { text?: string; thought?: boolean; inlineData?: { mimeType: string; data: string }; functionCall?: { id?: string; name: string; args?: unknown }; functionResponse?: object; [k: string]: unknown }
@@ -78,7 +78,7 @@ function explainRouter(e: unknown): AiError {
   if (e instanceof AiError) return e;
   console.error("openrouter error:", e instanceof Error ? e.message : e);
   if (!(e instanceof ConnectorError)) return new AiError("I couldn't make sense of the result. Trying again usually helps.", true);
-  if (e.status === 429) return new AiError(`${config.openrouterName} is busy or its free allowance is used up. I'll try again on my next shift.`, true, true);
+  if (e.status === 429) return new AiError(`The free AI is busy, or its allowance for today is used up. I'll try again on my next shift.`, true, true);
   if (e.status === 401 || e.status === 403) return new AiError("OpenRouter turned down the connection. Check its connector.", true, true);
   return new AiError("I couldn't reach OpenRouter. I'll try again on my next shift.", true, true);
 }
@@ -89,7 +89,7 @@ async function firstThatWorks<T>(user: User, jobs: Record<Name, (quick: boolean)
   const order = (config.aiFirst === "gemini" ? ["gemini", "openrouter"] as const : ["openrouter", "gemini"] as const).filter((n) => ready[n]);
   for (const [i, n] of order.entries()) {
     try {
-      const value = await jobs[n](i < order.length - 1);
+      const value = await onBehalfOf.run(user, () => jobs[n](i < order.length - 1));
       if (i) log(user.id, "backup", `${label(order[0]!)} couldn't do this one, so ${label(n)} did it instead.`, { documentId });
       return { value };
     } catch (e) {
