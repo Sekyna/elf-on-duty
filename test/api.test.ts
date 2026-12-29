@@ -13,11 +13,11 @@ let owner = "", demo = "";
 
 test("everything needs a session", async () => { for (const p of ["/api/home", "/api/documents", "/api/settings", "/api/stream"]) assert.equal((await read(p)).status, 401); });
 test("setup works once, with the link only", async () => {
-  const token = newSetupToken(), b = { token, name: "Sam", passphrase: "correct horse battery", timezone: "Europe/London" };
+  const token = newSetupToken(), b = { token, name: "Sam", username: "Sam.Elf", password: "correct horse battery", timezone: "Europe/London" };
   assert.equal((await post("/api/setup", { ...b, token: "guess" })).status, 403);
   const r = await post("/api/setup", b); assert.equal(r.status, 200); owner = cookieOf(r); assert.match(r.headers.get("set-cookie")!, /HttpOnly.*SameSite=Lax/);
   assert.equal((await post("/api/setup", b)).status, 403);
-  assert.equal((await post("/api/login", { passphrase: "wrong" })).status, 401); assert.equal((await post("/api/login", { passphrase: b.passphrase })).status, 200);
+  assert.equal((await post("/api/login", { username: "sam.elf", password: "wrong" })).status, 401); assert.equal((await post("/api/login", { username: "SAM.elf", password: b.password })).status, 200);
 });
 test("a demo visitor sees only their own workspace", async () => {
   const r = await post("/api/demo", { timezone: "UTC" }); assert.equal(r.status, 200); demo = cookieOf(r);

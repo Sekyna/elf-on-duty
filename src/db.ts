@@ -146,6 +146,16 @@ const MIGRATIONS = [
   ALTER TABLE actions ADD COLUMN case_id TEXT REFERENCES cases(id) ON DELETE CASCADE;
   ALTER TABLE actions ADD COLUMN reply_to_id TEXT;
   `,
+  `
+  ALTER TABLE users ADD COLUMN username TEXT;
+  ALTER TABLE users ADD COLUMN recovery_email TEXT;
+  CREATE UNIQUE INDEX users_username ON users(username COLLATE NOCASE);
+  CREATE UNIQUE INDEX users_recovery ON users(recovery_email COLLATE NOCASE);
+  CREATE TABLE account_tokens (
+    token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('confirm','reset')), email TEXT NOT NULL, expires_at TEXT NOT NULL
+  );
+  `,
 ];
 
 let instance: DatabaseSync | null = null;

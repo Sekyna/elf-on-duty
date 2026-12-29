@@ -14,6 +14,7 @@ import { DeadlinesPage } from "./pages/Deadlines.tsx";
 import { AskPage } from "./pages/Ask.tsx";
 import { CasePage, CasesPage } from "./pages/Cases.tsx";
 import { ActivityPage } from "./pages/Activity.tsx";
+import { ConfirmPage, ResetPage, SignIn, USERNAME } from "./pages/Account.tsx";
 import { SettingsPage } from "./pages/Settings.tsx";
 
 export interface Me { kind: "owner" | "demo"; name: string; timezone: string; hasDocs: boolean; freeAi: boolean; savedQuestions: string[] | null }
@@ -26,6 +27,8 @@ function App() {
   useEffect(() => { void load(); const out = () => setMe(null); window.addEventListener("elf:signedout", out); return () => window.removeEventListener("elf:signedout", out); }, []);
   if (me === undefined) return <div className="center"><Elf mood="sleeping" /></div>;
   if (path === "/setup") return <Setup onDone={load} />;
+  if (path === "/reset") return <ResetPage onDone={load} />;
+  if (path === "/confirm") return <ConfirmPage />;
   if (!me) return <Welcome onDone={load} />;
   return <Shell me={me} path={path} onOut={() => { void api("/logout", { method: "POST" }).finally(() => { setMe(null); go("/"); }); }} />;
 }
@@ -81,23 +84,22 @@ function Bells() {
 }
 
 function Welcome({ onDone }: { onDone: () => void }) {
-  const [phrase, setPhrase] = useState(""), [err, setErr] = useState(""), [busy, run] = useBusy(), [login, setLogin] = useState(false);
-  const enter = async (e: FormEvent) => { e.preventDefault(); setErr(""); try { await api("/login", { body: { passphrase: phrase } }); onDone(); } catch (x) { setErr((x as Error).message); } };
+  const [busy, run] = useBusy(), [login, setLogin] = useState(false);
   return <div className="welcome"><div className="welcome-in">
     <Elf size={190} mood={busy ? "working" : "on_duty"} />
     <h1>Your paperwork takes care of itself.</h1>
     <p className="lead">Hand your Elf a receipt, bill or warranty. It reads it, remembers it, and wakes up on its own to warn you before a date slips past.</p>
-    {login ? <form onSubmit={enter}><label htmlFor="p">Passphrase</label><input id="p" type="password" autoComplete="current-password" autoFocus required value={phrase} onChange={(e) => setPhrase(e.target.value)} aria-describedby="pe" /><p id="pe" className="field-error" role="alert">{err}</p><div className="row"><button className="btn primary">Sign in</button><button type="button" className="btn ghost" onClick={() => setLogin(false)}>Back</button></div></form>
+    {login ? <SignIn onDone={onDone} onBack={() => setLogin(false)} />
       : <div className="row middle"><button className="btn primary big" disabled={busy} onClick={() => run(async () => { await api("/demo", { body: { timezone } }); go("/"); onDone(); })}>{busy ? "Setting out sample paperwork" : "Try the demo"}</button><button className="btn big" onClick={() => setLogin(true)}>Owner sign in</button></div>}
     <p className="fine">The demo gives you a private workspace with sample documents. No account needed.</p>
   </div></div>;
 }
 
 function Setup({ onDone }: { onDone: () => void }) {
-  const [token] = useState(() => location.hash.slice(1)), [name, setName] = useState(""), [phrase, setPhrase] = useState(""), [err, setErr] = useState("");
-  const save = async (e: FormEvent) => { e.preventDefault(); setErr(""); try { await api("/setup", { body: { token, name, passphrase: phrase, timezone } }); go("/"); onDone(); toast("All set. Your Elf is on duty."); changed(); } catch (x) { setErr((x as Error).message); } };
-  return <div className="welcome"><div className="welcome-in"><Elf size={150} /><h1>Meet your Elf</h1><p className="lead">Tell it who it's working for, and choose a passphrase only you know.</p>
-    <form onSubmit={save}><label htmlFor="n">Your name</label><input id="n" required maxLength={60} autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} /><label htmlFor="s">Passphrase</label><input id="s" type="password" required minLength={10} autoComplete="new-password" value={phrase} onChange={(e) => setPhrase(e.target.value)} aria-describedby="sh" /><p id="sh" className="fine left">At least 10 characters. It can't be recovered, only replaced with a new setup link.</p><p className="field-error" role="alert">{err}</p><button className="btn primary">Start</button></form></div></div>;
+  const [token] = useState(() => location.hash.slice(1)), [name, setName] = useState(""), [user, setUser] = useState(""), [phrase, setPhrase] = useState(""), [err, setErr] = useState("");
+  const save = async (e: FormEvent) => { e.preventDefault(); setErr(""); try { await api("/setup", { body: { token, name, username: user, password: phrase, timezone } }); go("/"); onDone(); toast("All set. Your Elf is on duty."); changed(); } catch (x) { setErr((x as Error).message); } };
+  return <div className="welcome"><div className="welcome-in"><Elf size={150} /><h1>Meet your Elf</h1><p className="lead">Tell it who it's working for, and choose how you'll sign in.</p>
+    <form onSubmit={save}><label htmlFor="n">Your name</label><input id="n" required maxLength={60} autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} /><label htmlFor="un">Username</label><input id="un" required autoComplete="username" {...USERNAME} value={user} onChange={(e) => setUser(e.target.value)} /><label htmlFor="s">Password</label><input id="s" type="password" required minLength={10} autoComplete="new-password" value={phrase} onChange={(e) => setPhrase(e.target.value)} aria-describedby="sh" /><p id="sh" className="fine left">At least 10 characters. Add a recovery email in Settings afterwards.</p><p className="field-error" role="alert">{err}</p><button className="btn primary">Start</button></form></div></div>;
 }
 
 createRoot(document.getElementById("root")!).render(<><App /><Toasts /></>);

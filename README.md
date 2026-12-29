@@ -80,7 +80,7 @@ The script builds the app, copies it over, starts the `http` service and leaves 
    fly sprites exec -s use-elf-on-duty --no-stdin -- bash -lc 'cd ~/elf && ELF_DATA_DIR=~/elf-data npm run owner-link -- https://YOUR-SPRITE-URL'
    ```
 
-3. Open the link, choose a passphrase, then add your email address in **Settings**.
+3. Open the link, choose a username and password, then add your reminder address and a recovery email in **Settings**. The recovery email only works once you've confirmed it from the link it receives.
 
 The URL is private to your Fly organization by default. Making it public lets anyone try the demo. Demo workspaces are separate from yours, can't send email or reach Box, and are removed after 3 days.
 
@@ -119,9 +119,9 @@ Run on the live Sprite on 28 December 2026 (times in UTC), using fictional sampl
 
 Sleep is measured to within about 5 seconds.
 
-**Automated tests:** 72 pass (`npm test`). They use stand-ins for the AI and the connectors.
+**Automated tests:** 82 pass (`npm test`). They use stand-ins for the AI and the connectors.
 
-**Not tested yet:** real photos of paper documents, a company's reply picked up by a scheduled check, sending an answer in a case, and a follow-up after five quiet days. The case in the public demo is a labelled simulation.
+**Not tested yet:** real photos of paper documents, a company's reply picked up by a scheduled check, sending an answer in a case, a follow-up after five quiet days, and confirming a recovery email or resetting the password by real email. The case in the public demo is a labelled simulation.
 
 ## Models and data
 

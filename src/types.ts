@@ -22,6 +22,7 @@ export type DeadlineType = (typeof DEADLINE_TYPES)[number];
 
 export interface User {
   id: string; kind: "owner" | "demo"; name: string; passphrase_hash: string | null; timezone: string;
+  username: string | null; recovery_email: string | null;
   created_at: string; last_seen_at: string | null; away_since: string | null;
   briefing: string | null; briefing_hash: string | null; briefing_at: string | null;
 }

@@ -10,7 +10,7 @@ import { z } from "zod";
 import { config } from "./config.ts";
 import { all, get, newId, now, run, tx } from "./db.ts";
 import { log } from "./activity.ts";
-import { checkPassphrase, clearSetupToken, createSession, endSession, hashPassphrase, limited, sessionUser, setupTokenValid } from "./auth.ts";
+import { clearSetupToken, createSession, endSession, hashPassphrase, limited, sessionUser, setupTokenValid } from "./auth.ts";
 import { daysBetween, isDate, isTimezone, today } from "./dates.ts";
 import { bucketOf, fieldsOf, linkedDocs } from "./deadlines.ts";
 import { correctField, ingest, mustDoc, processDocument, removeDocument, searchDocs } from "./documents.ts";
@@ -22,6 +22,7 @@ import { buildSamples, HANDS_ON, renderSample } from "./samples.ts";
 import { ask } from "./ai/chat.ts";
 import { SAVED_QUESTIONS, savedAnswer, savedOnly } from "./ai/saved.ts";
 import { AiError } from "./ai/client.ts";
+import { accountView, checkLogin, confirmRecovery, forgot, needsUsername, resetPassword, saveAccount } from "./account.ts";
 import { approveAndSend, mustAction } from "./actions.ts";
 import { boxStatus } from "./connectors/box.ts";
 import { elfInbox, mailStatus, sendMail } from "./connectors/agentmail.ts";
@@ -63,30 +64,48 @@ app.onError((e, c) => {
 });
 const body = async <T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> => schema.parse(await c.req.json().catch(() => ({})));
 const signIn = (c: Context, user: User) => { const s = createSession(user); setCookie(c, COOKIE, s.token, { httpOnly: true, sameSite: "Lax", secure: secure(c), path: "/", maxAge: s.days * 86_400 }); };
-const tz = z.string().refine(isTimezone);
+const tz = z.string().refine(isTimezone), username = z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9._-]{2,29}$/, "username"), password = z.string().min(10).max(200);
 
 /* ---------- Getting in ---------- */
 app.get("/api/health", (c) => c.json({ ok: true, onSprite: config.onSprite }));
 app.post("/api/setup", async (c) => {
   if (limited("setup", 10, 600_000)) throw new UserError("Too many tries. Wait a few minutes.", 429);
-  const b = await body(c, z.object({ token: z.string(), name: z.string().trim().min(1).max(60), passphrase: z.string().min(10).max(200), timezone: tz }));
+  const b = await body(c, z.object({ token: z.string(), name: z.string().trim().min(1).max(60), username, password, timezone: tz }));
   if (!setupTokenValid(b.token)) throw new UserError("This setup link has expired or was already used. Make a new one on the Sprite.", 403);
-  const hash = await hashPassphrase(b.passphrase);
+  const hash = await hashPassphrase(b.password);
   if (!setupTokenValid(b.token)) throw new UserError("This setup link was already used.", 403);
   clearSetupToken();
   let owner = get<User>("SELECT * FROM users WHERE kind='owner'");
   if (owner) { run("UPDATE users SET name=?, passphrase_hash=?, timezone=? WHERE id=?", b.name, hash, b.timezone, owner.id); run("DELETE FROM sessions WHERE user_id=?", owner.id); }
   else owner = createUser("owner", b.name, b.timezone, hash);
+  run("UPDATE users SET username=? WHERE id=?", b.username, owner.id);
   signIn(c, owner);
   await ensureSchedule();
   return c.json({ ok: true });
 });
 app.post("/api/login", async (c) => {
   if (limited("login", 8, 600_000)) throw new UserError("Too many tries. Wait ten minutes and try again.", 429);
-  const b = await body(c, z.object({ passphrase: z.string().max(200) }));
-  const owner = get<User>("SELECT * FROM users WHERE kind='owner'");
-  if (!(await checkPassphrase(b.passphrase, owner?.passphrase_hash ?? null))) throw new UserError("That passphrase isn't right.", 401);
-  signIn(c, owner!);
+  const b = await body(c, z.object({ username: z.string().max(200).default(""), password: z.string().max(200) }));
+  signIn(c, await checkLogin(b.username, b.password));
+  return c.json({ ok: true });
+});
+app.get("/api/signin", (c) => c.json({ username: needsUsername() }));
+app.post("/api/forgot", async (c) => {
+  if (limited("forgot", 20, 3_600_000)) throw new UserError("Too many tries. Please try again later.", 429);
+  const b = await body(c, z.object({ who: z.string().trim().min(1).max(200) }));
+  await keepAwake(60); // the email goes out after this answer
+  forgot(b.who);
+  return c.json({ ok: true });
+});
+app.post("/api/reset", async (c) => {
+  if (limited("reset", 10, 600_000)) throw new UserError("Too many tries. Wait a few minutes.", 429);
+  const b = await body(c, z.object({ token: z.string().max(200), password }));
+  signIn(c, await resetPassword(b.token, b.password));
+  return c.json({ ok: true });
+});
+app.post("/api/confirm", async (c) => {
+  if (limited("confirm", 10, 600_000)) throw new UserError("Too many tries. Wait a few minutes.", 429);
+  confirmRecovery((await body(c, z.object({ token: z.string().max(200) }))).token);
   return c.json({ ok: true });
 });
 app.post("/api/demo", async (c) => {
@@ -334,6 +353,7 @@ api.get("/settings", async (c) => {
   return c.json({
     kind: u.kind, name: u.name, timezone: u.timezone, onSprite: config.onSprite, email: p.email, email_enabled: !!p.email_enabled, attach_documents: !!p.attach_documents, offsets: JSON.parse(p.offsets), muted_types: JSON.parse(p.muted_types),
     schedule: p.schedule, schedule_hour: p.schedule_hour, schedule_paused: !!p.schedule_paused, automation: auto,
+    account: owner ? accountView(u) : null,
     connectors: owner ? { box: view(box), agentmail: view(mail), gemini: view(gem), openrouter: { state: !config.onSprite ? "unavailable" : router ? "connected" : "available" }, claude: view(claudeKey?.state === "connected" ? claudeKey : claudeOne) } : null,
     memories: all("SELECT id, text, created_at FROM memories WHERE user_id=? ORDER BY created_at DESC", u.id),
   });
@@ -352,6 +372,10 @@ api.put("/settings", async (c) => {
   if (owner) await ensureSchedule();
   review(get<User>("SELECT * FROM users WHERE id=?", u.id)!);
   return c.json({ ok: true });
+});
+api.put("/account", async (c) => {
+  const b = await body(c, z.object({ current: z.string().max(200), username, password: password.optional(), recovery_email: z.union([z.email().max(200), z.literal("")]) }));
+  return c.json({ ok: true, ...(await saveAccount(c.get("user"), b, c.req.header("origin") ?? new URL(c.req.url).origin, getCookie(c, COOKIE))) });
 });
 api.post("/settings/test-email", async (c) => {
   const u = c.get("user"), p = prefsOf(u.id);

@@ -4,8 +4,9 @@ import { get, getMeta, now, run, setMeta } from "./db.ts";
 import type { User } from "./types.ts";
 
 const scrypt = promisify(scryptCb) as (p: string, s: Buffer, n: number) => Promise<Buffer>;
-const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+export const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
+export const randomToken = () => randomBytes(32).toString("base64url");
 export async function hashPassphrase(p: string) { const salt = randomBytes(16); return `${salt.toString("hex")}:${(await scrypt(p, salt, 32)).toString("hex")}`; }
 export async function checkPassphrase(p: string, stored: string | null) {
   const [salt, hash] = (stored ?? `${"00".repeat(16)}:${"00".repeat(32)}`).split(":") as [string, string];
