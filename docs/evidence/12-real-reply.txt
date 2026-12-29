@@ -1,0 +1,18 @@
+A case by real email, 29 December 2026 (UTC)
+The live app and the owner's workspace, with a fictional receipt. The owner played the company from a second email address.
+Names and email addresses are left out.
+
+00:12:10  Drafted an email: "Return request – Order TA-55190". It's waiting for your approval.
+00:12:48  You approved "Return request – Order TA-55190".
+00:12:50  Sent, with the receipt attached.
+00:12:50  Opened a case with Tidewater Audio. I'll watch for their reply.
+00:14:41  Reply arrives in the Elf's inbox, in the same thread: "Please send a photo of the box by 5 January"
+00:16:01  Check started by hand. It was not the scheduled wake-up.
+00:16:02  Tidewater Audio replied about your case.
+00:16:06  Now tracking: Answer Tidewater Audio: a photo of the box, Tue, 5 Jan 2027.
+00:16:06  Drafted an answer to Tidewater Audio. It's waiting for your approval.
+00:16:08  Emailed you a reminder: Tidewater Audio needs something from you.
+
+The drafted answer still had [attach the photo] to fill in, so it could not be sent as it was.
+
+Not covered here: a reply picked up by a scheduled check, sending the answer, and a follow-up after five quiet days.

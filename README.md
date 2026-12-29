@@ -115,12 +115,13 @@ Run on the live Sprite on 28 December 2026 (times in UTC), using fictional sampl
 | Reading accuracy | Gemini read all 29 checked details correctly across four sample PDFs and one photo-style image | [9-reading-accuracy.txt](docs/evidence/9-reading-accuracy.txt) |
 | OpenRouter with Gemini as backup | OpenRouter read papers, answered and drafted a claim. When it was made unavailable, Gemini took over and the activity log said so | [10-openrouter.txt](docs/evidence/10-openrouter.txt) |
 | Reading company replies | Four made-up company emails were read correctly with the real AI, and an instruction hidden in one was ignored. No email was sent or received | [11-on-the-case.txt](docs/evidence/11-on-the-case.txt) |
+| A case by real email | An approved return request was sent. The reply was read in a check started by hand, its date was tracked and an answer was drafted for approval. The owner played the company | [12-real-reply.txt](docs/evidence/12-real-reply.txt) |
 
 Sleep is measured to within about 5 seconds.
 
 **Automated tests:** 72 pass (`npm test`). They use stand-ins for the AI and the connectors.
 
-**Not tested yet:** real photos of paper documents, and a full case by real email: sending an approved claim, receiving the company's reply and following up. The case in the public demo is a labelled simulation.
+**Not tested yet:** real photos of paper documents, a company's reply picked up by a scheduled check, sending an answer in a case, and a follow-up after five quiet days. The case in the public demo is a labelled simulation.
 
 ## Models and data
 
