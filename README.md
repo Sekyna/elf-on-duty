@@ -6,10 +6,6 @@ Hand your Elf a receipt, bill, warranty or subscription. It reads the document, 
 
 **Try it:** https://use-elf-on-duty.fly.dev (sign up, or try the demo without an account)
 
-[![Watch the two-minute demo video, with sound and captions](docs/images/demo.jpg)](https://github.com/Sekyna/elf-on-duty/blob/main/docs/demo.mp4)
-
-**[Watch the two-minute demo](https://github.com/Sekyna/elf-on-duty/blob/main/docs/demo.mp4)**, with sound and captions. GitHub can't play it on the page, so choose **View raw** to download it. Most of its app screens are the live demo, with sample papers and saved AI results.
-
 > **It woke by itself, read a company's reply and emailed its owner about a GBP 229.00 refund, in 11 seconds.** That was on the live Sprite, on its schedule, with real email. The receipt was fictional and the owner played the company. [See the log](docs/evidence/13-unattended-reply.txt)
 
 ## Why
