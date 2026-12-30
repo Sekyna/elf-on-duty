@@ -6,7 +6,7 @@ import { AiError, spendRequest } from "./client.ts";
 
 /**
  * A free model on OpenRouter. The owner and visitors share its daily allowance (see spendRequest). OpenRouter lists the
- * free version as one that may train on what it is sent, so the app asks for sample papers only. Measured on the
+ * free version as one that may train on what it is sent, so the terms and privacy pages say so. Measured on the
  * sample papers, it reads best with the JSON Schema written into the prompt rather than enforced by the API.
  */
 export interface Message { role: "system" | "user" | "assistant" | "tool"; content: unknown; tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[]; tool_call_id?: string; annotations?: any[] }

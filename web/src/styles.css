@@ -128,4 +128,3 @@ dialog { border: 0; padding: 0; border-radius: 20px; width: min(480px, calc(100v
 @media (max-width: 800px) { .site-foot { padding: 16px 18px; } .site-foot ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; } .site-foot li { padding: 0; } .site-foot li + li { border-left: 0; } .site-foot a { display: block; padding: 10px 0; } .site-foot li:last-child { grid-column: 1 / -1; padding: 10px 0; } .shell .site-foot { padding: 16px 18px calc(150px + env(safe-area-inset-bottom)); } .shell .column main { padding-bottom: 40px; } .shell:has(.ask-page) .site-foot { display: none; } .shell:has(.ask-page) .column main { padding-bottom: 96px; } }
 .won + .cases { margin-top: 12px; }
 
-.welcome-in form .notice { margin-top: 14px; }

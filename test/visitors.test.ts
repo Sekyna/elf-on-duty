@@ -32,7 +32,7 @@ beforeEach(async () => { run("DELETE FROM ai_usage"); reply = () => ({ message: 
 const hand = async (k: string) => { const id = ((await (await send("POST", `/samples/laptop-${k}/use`)).json()) as any).id; for (let i = 0; i < 100 && ["queued", "processing"].includes((await read(`/documents/${id}`)).status); i++) await new Promise((r) => setTimeout(r, 20)); return read(`/documents/${id}`); };
 
 test("a visitor gets a live answer to any question, and Gemini is never asked", async () => {
-  assert.equal((await read("/me")).savedQuestions, null); assert.equal((await read("/me")).freeAi, true);
+  assert.equal((await read("/me")).savedQuestions, null);
   assert.match(await say("Tell me something"), /Hello\./); assert.equal(sent, 1); assert.equal(gemini, 0);
   assert.equal(get<any>("SELECT requests n FROM ai_usage WHERE user_id=?", me.id).n, 1);
 });

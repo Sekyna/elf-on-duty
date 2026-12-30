@@ -28,8 +28,7 @@ import { approveAndSend, mustAction } from "./actions.ts";
 import { boxStatus } from "./connectors/box.ts";
 import { elfInbox, mailStatus, sendMail } from "./connectors/agentmail.ts";
 import { casesOf, caseView, confirmCaseDate, draftForCase, keepWaiting, mustCase, OUTCOMES, recordSent, settleCase, wonBack } from "./cases.ts";
-import { openrouter, usesOpenRouter } from "./ai/openrouter.ts";
-import { usesGemini } from "./ai/think.ts";
+import { openrouter } from "./ai/openrouter.ts";
 import { usesCloudflare } from "./ai/cloudflare.ts";
 import { connector, ConnectorError } from "./connectors/gateway.ts";
 import { readFile, UserError } from "./storage.ts";
@@ -38,7 +37,7 @@ import { DEADLINE_TYPES, DOC_TYPES, FIELD_KEYS, type Deadline, type Doc, type Us
 
 type Env = { Variables: { user: User } };
 const app = new Hono<Env>();
-const COOKIE = "elf_session";
+const COOKIE = "elf_session", BACK = "elf_back"; // BACK keeps an account's session while its owner looks round the demo
 const secure = (c: Context) => c.req.header("x-forwarded-proto") === "https" || new URL(c.req.url).protocol === "https:";
 
 app.use("*", async (c, next) => {
@@ -67,7 +66,11 @@ app.onError((e, c) => {
   return c.json({ error: "Something went wrong on my side." }, 500);
 });
 const body = async <T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> => schema.parse(await c.req.json().catch(() => ({})));
-const signIn = (c: Context, user: User) => { const s = createSession(user); setCookie(c, COOKIE, s.token, { httpOnly: true, sameSite: "Lax", secure: secure(c), path: "/", maxAge: s.days * 86_400 }); };
+const keep = (c: Context, name: string, token: string, days: number) => setCookie(c, name, token, { httpOnly: true, sameSite: "Lax", secure: secure(c), path: "/", maxAge: days * 86_400 });
+const signIn = (c: Context, user: User) => { const s = createSession(user); keep(c, COOKIE, s.token, s.days); if (user.kind !== "demo") deleteCookie(c, BACK, { path: "/" }); };
+/** The account to go back to after the demo, if it's still signed in. */
+const waiting = (c: Context) => { const u = sessionUser(getCookie(c, BACK)); return u && u.kind !== "demo" ? u : undefined; };
+const goBack = (c: Context) => { const u = waiting(c); if (u) keep(c, COOKIE, getCookie(c, BACK)!, 30); deleteCookie(c, BACK, { path: "/" }); return u; };
 const tz = z.string().refine(isTimezone), username = z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9._-]{2,29}$/, "username"), password = z.string().min(10).max(200);
 
 /* ---------- Getting in ---------- */
@@ -123,15 +126,23 @@ app.post("/api/confirm", async (c) => {
 app.post("/api/demo", async (c) => {
   if (limited("demo", 40, 3_600_000)) throw new UserError("A lot of people are trying the demo. Please try again in a little while.", 429);
   const b = await body(c, z.object({ timezone: tz }));
-  const user = await createDemo(b.timezone);
+  const user = await createDemo(b.timezone), from = getCookie(c, COOKIE), was = sessionUser(from);
+  if (was && was.kind !== "demo") keep(c, BACK, from!, 30);
   signIn(c, user);
   await shift(user.id, "manual", null, null);
   return c.json({ ok: true });
 });
-app.post("/api/logout", (c) => { const t = getCookie(c, COOKIE); if (t) endSession(t); deleteCookie(c, COOKIE, { path: "/" }); return c.json({ ok: true }); });
+/** Leaving the demo goes back to the account it was opened from. Leaving an account signs out. */
+app.post("/api/logout", (c) => {
+  const t = getCookie(c, COOKIE), demo = sessionUser(t)?.kind === "demo";
+  if (t) endSession(t);
+  if (demo && goBack(c)) return c.json({ ok: true });
+  for (const n of [COOKIE, BACK]) deleteCookie(c, n, { path: "/" });
+  return c.json({ ok: true });
+});
 
 const auth: MiddlewareHandler<Env> = async (c, next) => {
-  const user = sessionUser(getCookie(c, COOKIE));
+  const user = sessionUser(getCookie(c, COOKIE)) ?? goBack(c); // a demo that has run out
   if (!user) return c.json({ error: "Please sign in." }, 401);
   c.set("user", user);
   await next();
@@ -147,7 +158,7 @@ api.use("*", async (c, next) => {
 const uid = (c: Context<Env>) => c.get("user").id;
 
 /* ---------- Home ---------- */
-api.get("/me", async (c) => { const u = c.get("user"); const saved = savedOnly(u); return c.json({ voice: !saved && (await voiceReady()), savedQuestions: saved ? SAVED_QUESTIONS : null, freeAi: !saved && ((!config.geminiPaid && (await usesGemini())) || (config.openrouterModel.endsWith(":free") && (await usesOpenRouter(u)))), confirm: u.kind === "member" && !u.recovery_email ? { pending: accountView(u).pending } : null, kind: u.kind, name: u.name, timezone: u.timezone, hasDocs: !!get("SELECT 1 FROM documents WHERE user_id=?", u.id) }); });
+api.get("/me", async (c) => { const u = c.get("user"); const saved = savedOnly(u); return c.json({ voice: !saved && (await voiceReady()), savedQuestions: saved ? SAVED_QUESTIONS : null, confirm: u.kind === "member" && !u.recovery_email ? { pending: accountView(u).pending } : null, back: u.kind === "demo" && !!waiting(c), kind: u.kind, name: u.name, timezone: u.timezone, hasDocs: !!get("SELECT 1 FROM documents WHERE user_id=?", u.id) }); });
 
 const AWAY_MS = 20 * 60_000;
 api.get("/home", async (c) => {

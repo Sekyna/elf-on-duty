@@ -28,7 +28,6 @@ function SignUp({ onDone, onBack }: { onDone: () => void; onBack: () => void }) 
     <label htmlFor="su">Username</label><input id="su" required autoComplete="username" {...USERNAME} value={f.username} onChange={up("username")} />
     <label htmlFor="se">Email</label><input id="se" type="email" required maxLength={200} autoComplete="email" value={f.email} onChange={up("email")} aria-describedby="seh" /><p id="seh" className="fine left">For reminders, and to get back in if you forget your password.</p>
     <label htmlFor="sp">Password</label><input id="sp" type="password" required minLength={10} maxLength={200} autoComplete="new-password" value={f.password} onChange={up("password")} aria-describedby="sph" /><p id="sph" className="fine left">At least 10 characters.</p>
-    <p className="notice">Free AI services read what you upload, and may keep it. Please don't upload anything private.</p>
     <p className="field-error" role="alert">{err}</p>
     <div className="row"><button className="btn primary" disabled={busy}>{busy ? "Creating your account" : "Sign up"}</button><button type="button" className="btn ghost" onClick={onBack}>Back</button></div>
     <p className="fine left">By signing up, you agree to the <Link to="/terms">terms of use</Link>. See also <Link to="/privacy">privacy</Link>.</p></form>;

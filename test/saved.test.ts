@@ -29,7 +29,7 @@ test("dates in a saved result move with the day it is shown", () => {
 });
 test("a visitor can hand over the samples, which match by serial number", async () => {
   const r = await send("POST", "/demo", { timezone: "UTC" }); cookie = r.headers.get("set-cookie")!.split(";")[0]!;
-  const me = await read("/me"); assert.equal(me.freeAi, false); assert.equal(me.savedQuestions.length, 3);
+  const me = await read("/me"); assert.equal(me.savedQuestions.length, 3);
   assert.match(await (await send("POST", "/chat", { text: LAPTOP })).text(), /laptop receipt and its warranty first/);
   for (const k of ["receipt", "warranty"]) {
     id = ((await (await send("POST", `/samples/laptop-${k}/use`)).json()) as any).id;

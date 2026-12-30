@@ -18,7 +18,7 @@ import { ConfirmBar, ConfirmPage, EnterPage, ResetPage, USERNAME } from "./pages
 import { SettingsPage } from "./pages/Settings.tsx";
 import { Footer, InfoPage, infoTitle, isInfo } from "./pages/Info.tsx";
 
-export interface Me { kind: "owner" | "member" | "demo"; confirm: { pending: string | null } | null; name: string; timezone: string; hasDocs: boolean; freeAi: boolean; voice: boolean; savedQuestions: string[] | null }
+export interface Me { kind: "owner" | "member" | "demo"; back: boolean; confirm: { pending: string | null } | null; name: string; timezone: string; hasDocs: boolean; voice: boolean; savedQuestions: string[] | null }
 const NAV = [["/", "Home", House], ["/documents", "Documents", Files], ["/deadlines", "Deadlines", CalendarClock], ["/ask", "Ask your Elf", MessageCircle], ["/activity", "Activity", ActivityIcon], ["/settings", "Settings", Cog]] as const;
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
@@ -33,11 +33,12 @@ function App() {
   // A demo can turn into an account. "/owner" is an earlier address of the sign-in page.
   if (["/signin", "/signup", "/owner"].includes(path) && (!me || me.kind === "demo")) return <EnterPage up={path === "/signup"} onDone={() => { go("/"); void load(); }} />;
   if (!me) return isInfo(path) ? <PublicInfo path={path} /> : <Welcome onDone={load} />;
-  return <Shell me={me} path={path} onOut={() => { void api("/logout", { method: "POST" }).finally(() => { setMe(null); go("/"); }); }} />;
+  return <Shell me={me} path={path} onOut={() => { void api("/logout", { method: "POST" }).finally(() => { go("/"); void load(); }); }} />;
 }
 
 function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void }) {
   useLive();
+  const [trying, start] = useBusy(), demo = () => start(async () => { await api("/demo", { body: { timezone } }); location.assign("/"); });
   const [over, setOver] = useState(false), depth = useRef(0), input = useRef<HTMLInputElement>(null), at = "/" + (path.split("/")[1] ?? "");
   useEffect(() => { document.title = `${infoTitle(at) ?? (at === "/cases" ? "On the case" : NAV.find((n) => n[0] === at)?.[1] ?? "Home")} · Elf on Duty`; }, [at]);
   const saved = !!me.savedQuestions, [blocked, setBlocked] = useState(false);
@@ -65,15 +66,15 @@ function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void })
         <div className="aside-foot"><span>{me.kind === "demo" ? "Demo workspace" : me.name}</span><button className="icon" onClick={onOut} title={me.kind === "demo" ? "Leave the demo" : "Sign out"} aria-label={me.kind === "demo" ? "Leave the demo" : "Sign out"}><LogOut size={17} /></button></div>
       </aside>
       <div className="column">
-        {me.kind === "demo" && <p className="demo-bar"><strong>Demo workspace.</strong> Sample paperwork from fictional companies, visible only to you and removed after a few days.{saved && " What the AI read and wrote is saved from an earlier real run. Matching, dates, reminders and scheduled checks run live."} <Link to="/signup">Sign up</Link> to use your own papers.</p>}
+        {me.kind === "demo" && <p className="demo-bar"><strong>Demo workspace.</strong> Sample paperwork from fictional companies, visible only to you and removed after a few days.{saved && " What the AI read and wrote is saved from an earlier real run. Matching, dates, reminders and scheduled checks run live."} {me.back ? <button type="button" className="textbtn" onClick={onOut}>Back to my account</button> : <><Link to="/signup">Sign up</Link> to use your own papers.</>}</p>}
+        {me.kind !== "demo" && <p className="demo-bar invite"><strong>Explore every feature with sample paperwork.</strong> <button type="button" className="textbtn" disabled={trying} onClick={demo}>{trying ? "Opening the demo" : "Try the demo"}</button></p>}
         {me.confirm && <ConfirmBar pending={me.confirm.pending} />}
-        {me.freeAi && <p className="demo-bar"><strong>{me.kind === "member" ? "Don't upload anything private." : "Use sample papers only."}</strong> Documents and questions here go to free AI models through OpenRouter, with Cloudflare as a backup. The companies behind the OpenRouter models may use them to improve their products, and people may review them.</p>}
         <div className="topbar"><Link to="/" className="brand small"><img src="/elf.svg" alt="" width={30} height={30} /><span>Elf on Duty</span></Link><div className="top-actions"><Link to="/ask" className="ask-link" aria-current={at === "/ask" ? "page" : undefined}><MessageCircle size={18} aria-hidden />Ask your Elf</Link><Bells /></div></div>
         <main id="main" tabIndex={-1} onMouseDownCapture={guard} onClickCapture={guard} onSubmitCapture={guard}>{page}</main>
         <Footer path={at} />
       </div>
       <button className="fab" onClick={pick} aria-label="Upload documents"><Upload size={22} /></button>
-      {blocked && <Dialog title="Demo only" onClose={() => setBlocked(false)}><p>{saved ? "This works once you sign up. In the demo, you can hand over the sample papers on Home and pick a question in Ask your Elf." : "This works once you sign up. In the demo, you can upload a sample paper, ask your Elf anything and change dates or details."}</p><div className="row end"><button className="btn primary" onClick={() => { setBlocked(false); go("/signup"); }}>Sign up</button></div></Dialog>}
+      {blocked && <Dialog title="Demo only" onClose={() => setBlocked(false)}><p>{saved ? "This works in your own account. In the demo, you can hand over the sample papers on Home and pick a question in Ask your Elf." : "This works in your own account. In the demo, you can upload a sample paper, ask your Elf anything and change dates or details."}</p><div className="row end"><button className="btn primary" onClick={() => { setBlocked(false); if (me.back) onOut(); else go("/signup"); }}>{me.back ? "Back to my account" : "Sign up"}</button></div></Dialog>}
       {over && <div className="drop"><div><Elf mood="working" size={130} /><h2>Hand it over</h2><p>PDF, PNG or JPG, up to 15 MB each</p></div></div>}
     </div>
   );

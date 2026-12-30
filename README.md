@@ -66,7 +66,7 @@ Run on the live Sprite from 28 to 30 December 2026 (times in UTC), using fiction
 | **The backup AI** | Tried from a demo workspace while live AI was switched on for visitors. Signed out, with OpenRouter's allowance used up, Cloudflare read a PDF and a photo-style receipt, answered from them with references and drafted a warranty claim in 10 seconds. The app asked for the backup's dates to be confirmed, and refused to send the email. The same visit also passed with OpenRouter available | [16-live-demo.txt](docs/evidence/16-live-demo.txt) |
 | **Signing up** | In a throwaway copy on the Sprite, with real AI and email: a new person signed up, confirmed their address, had a sample receipt read, got an answer, approved an email and deleted the account. A second person was refused the first one's paper and email | [17-accounts.txt](docs/evidence/17-accounts.txt) |
 
-**Automated tests:** 124 pass (`npm test`). They use stand-ins for the AI and the connectors.
+**Automated tests:** 125 pass (`npm test`). They use stand-ins for the AI and the connectors.
 
 ## Limits
 
@@ -109,7 +109,7 @@ Sprites Automation ──► src/agent/run.ts ───┘
 
 ## Models and data
 
-**OpenRouter** does the work, with Particle AI's free `particle-ai/particle-1:free` (change with `ELF_OPENROUTER_MODEL`). When that is busy, OpenRouter passes the request to NVIDIA's free `nvidia/nemotron-3.5-super-vl:free` (`ELF_OPENROUTER_BACKUP`). Free models may keep and train on what they are sent, so your OpenRouter privacy settings must allow that. Use sample documents only; the app shows a warning. PDFs are turned into text by OpenRouter's Cloudflare converter first, so a scanned PDF with no text in it can't be read. Photos can.
+**OpenRouter** does the work, with Particle AI's free `particle-ai/particle-1:free` (change with `ELF_OPENROUTER_MODEL`). When that is busy, OpenRouter passes the request to NVIDIA's free `nvidia/nemotron-3.5-super-vl:free` (`ELF_OPENROUTER_BACKUP`). Free models may keep and train on what they are sent, so your OpenRouter privacy settings must allow that. Use papers you don't mind sharing; the app's terms and privacy pages explain this. PDFs are turned into text by OpenRouter's Cloudflare converter first, so a scanned PDF with no text in it can't be read. Photos can.
 
 Without credit, OpenRouter allows 50 free requests a day. A document takes one, a question two to five. If your account allows more, set `ELF_OPENROUTER_DAILY`.
 

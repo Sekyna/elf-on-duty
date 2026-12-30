@@ -54,7 +54,8 @@ const PAGES: Record<string, { label: string; title: string; body: () => ReactNod
     <h2>If you're trying the demo</h2><p>You don't give a name or an email address. The app creates a private workspace with sample papers and keeps your timezone and what you do there. It's deleted after about three days without use. Demo answers were saved earlier, so nothing you do in the demo is sent to an AI service, and the demo sends no email.</p>
     <h2>Tracking</h2><p>The app has no ads or visitor tracking. Fly.io hosts it, so visits pass through its network under its own privacy policy.</p></> },
   "/cookies": { label: "Cookies", title: "Cookies", body: () => <>
-    <p>The app uses one cookie, called <strong>elf_session</strong>. It keeps you signed in, or keeps your demo open. It lasts two days for a demo and 30 days for an account, and it's removed when you sign out.</p>
+    <p>The app's main cookie is called <strong>elf_session</strong>. It keeps you signed in, or keeps your demo open. It lasts two days for a demo and 30 days for an account, and it's removed when you sign out.</p>
+    <p>If you open the demo while signed in, a second cookie called <strong>elf_back</strong> remembers your account, so you can go back to it. It's removed when you leave the demo.</p>
     <p>There are no advertising or tracking cookies, so there's nothing to switch off.</p></> },
 };
 export const isInfo = (path: string) => path in PAGES;
