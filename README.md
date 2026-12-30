@@ -38,7 +38,7 @@ The AI is live in the demo, so use sample papers only. All visitors share free d
 
 ## Proof it works
 
-Run on the live Sprite on 28 and 29 December 2026 (times in UTC), using fictional sample papers. The linked files hold the original output, trimmed to the lines about each test, with account IDs and addresses removed.
+Run on the live Sprite from 28 to 30 December 2026 (times in UTC), using fictional sample papers. The linked files hold the original output, trimmed to the lines about each test, with account IDs and addresses removed.
 
 | What was tested | Result | Evidence |
 |---|---|---|
@@ -57,7 +57,7 @@ Run on the live Sprite on 28 and 29 December 2026 (times in UTC), using fictiona
 | **A reply handled unattended** | The approved answer was sent. The Sprite then woke on schedule, read the new reply, recorded a GBP 229.00 refund as offered but not yet received, and emailed the owner, all in 11 seconds. The owner played the company | [13-unattended-reply.txt](docs/evidence/13-unattended-reply.txt) |
 | Voice | A spoken sample question was understood word for word, and a 516-character answer was ready to play in 3.6 seconds. That speech was computer-made. The owner then asked a question aloud in the live app, got the right two deadlines in 9 seconds, and reported that the answer was read to them. They reported that voice worked on their phone too | [14-voice.txt](docs/evidence/14-voice.txt) |
 | Password recovery | The owner confirmed a recovery email, asked for a reset link on a phone and chose a new password. Both emails arrived, and every earlier sign-in was closed | [15-password-reset.txt](docs/evidence/15-password-reset.txt) |
-| **Live AI for visitors** | Signed out, with OpenRouter's allowance used up, Cloudflare read a PDF and a photo-style receipt, answered from them with references and drafted a warranty claim in 10 seconds. The app asked for the backup's dates to be confirmed, and refused to send the email | [16-live-demo.txt](docs/evidence/16-live-demo.txt) |
+| **Live AI for visitors** | Signed out, with OpenRouter's allowance used up, Cloudflare read a PDF and a photo-style receipt, answered from them with references and drafted a warranty claim in 10 seconds. The app asked for the backup's dates to be confirmed, and refused to send the email. The same visit also passed with OpenRouter available | [16-live-demo.txt](docs/evidence/16-live-demo.txt) |
 
 **Automated tests:** 110 pass (`npm test`). They use stand-ins for the AI and the connectors.
 

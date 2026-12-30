@@ -37,3 +37,27 @@ You can find the draft waiting for your approval. | draft: awaiting_approval War
 23:44:47 POST /settings/test-email 403
 23:44:47 PUT /account 403
   The answer's connection was cut on purpose in a desktop browser. The page fetched the finished answer by itself.
+
+4. The same visit after OpenRouter's allowance reset, 30 December 2026 (UTC)
+00:04:55 scan.pdf -> failed | scan | This PDF looks like a scan, and I can't read the words in it. Try a PDF with real text, or a clear photo.
+00:05:01 photo.png -> ready | Pineholt Kitchens sales receipt | return_window_days=30, serial_number=MK-55210
+00:05:28 laptop-warranty -> ready | Auralis Book 14 Pro limited warranty | warranty_expiry=2027-01-11, serial_number=AB14-7QX2-90518
+00:05:30 kettle.pdf -> ready | Pineholt Kitchens receipt | return_window_days=30, serial_number=MK-55210
+00:05:32 laptop-receipt -> ready | Auralis Book 14 Pro laptop receipt | return_window_days=30, serial_number=AB14-7QX2-90518
+00:05:39 Q: What should I know about my laptop? (7.3s)
+   answer: Your Auralis Book 14 Pro has warranty cover ending 11 January 2027 — that's in 12 days [ref]. Worth knowing since the 12-month cover (bought 11 January 2026 from Fenwright Electronics for £1,149) applies to faults in materials and workmanship, including battery, display and keyboard — not accidental or liquid damage [ref].
+
+- If you have any fault to claim, it has to reach Auralis before cover ends, with proof of purchase and a description of the problem (claims@auralis.example).
+- The 30-day return window closed 323 days ago, so returns are no longer an option [ref].
+
+Want me to set a reminder a few days before the warranty ends, or draft a claim if something's playing up? 
+00:05:45 Q: When does my laptop warranty end, and by when could I return the kettle? (6.2s)
+   answer: Your laptop warranty ends 11 January 2027 — that's in 12 days [ref].
+
+The kettle's return window closes 19 January 2027 — in 20 days. Returns are accepted within 30 days of purchase with the receipt [ref] (a calculated date, from the 20 December 2026 purchase plus the printed 30-day window). You have two copies of that Pineholt Kitchens receipt on file [ref]. 
+00:06:32 Q: Draft a warranty claim for my laptop. The screen flickers. (46.3s)
+   answer: Done — I've drafted the claim to Auralis Computing (claims@auralis.example) with your warranty and receipt attached, describing the flickering screen as a display fault [ref] [ref].
+
+It's sitting as a card with Approve and Edit buttons under this reply. The warranty ends 11 January 2027 — 12 days away — so it's good to get this in soon. | draft: awaiting_approval Warranty claim: Auralis Book 14 Pro, serial AB14-7QX2-90518
+00:06:32 approve a draft: 403 {"error":"Demo workspaces can't send real email. In your own workspace, this is where it would go out."}
+  It took 16 OpenRouter requests. Some were answered by its second model. Cloudflare wasn't needed.
