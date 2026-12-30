@@ -14,7 +14,7 @@ const HOST = "openrouter.ai";
 
 export const openrouter = (fresh = false) => connectionTo(HOST, fresh);
 export async function usesOpenRouter(user: User): Promise<boolean> {
-  return (user.kind === "owner" || config.demo.liveAi) && !!config.openrouterModel && !!(await openrouter());
+  return (user.kind !== "demo" || config.demo.liveAi) && !!config.openrouterModel && !!(await openrouter());
 }
 /** Whose work a request is for, so it can be counted. */
 export const onBehalfOf = new AsyncLocalStorage<User>();

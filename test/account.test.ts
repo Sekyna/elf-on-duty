@@ -23,7 +23,7 @@ const works = async (cookie: string) => (await send("GET", "/me", undefined, coo
 let cookie = "", first = "";
 
 test("the existing passphrase keeps working until a username is chosen", async () => {
-  assert.deepEqual(await (await send("GET", "/signin")).json(), { username: false });
+  assert.deepEqual(await (await send("GET", "/signin")).json(), { username: false, signup: false });
   const r = await send("POST", "/login", { password: OLD }); assert.equal(r.status, 200); cookie = cookieOf(r);
 });
 test("changes need the current password, and a bad username is refused", async () => {

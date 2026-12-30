@@ -18,7 +18,7 @@ export function HomePage({ me, onUpload }: { me: Me; onUpload: () => void }) {
       <Elf mood={mood} size={148} />
       <div>
         <p className="status" data-mood={mood}><i />{MOOD[mood]}</p>
-        <h1>{greeting()}{h.kind === "owner" ? `, ${h.name}` : ""}. <span>{h.briefing ?? "I'm ready when you are. Hand me a receipt, bill or warranty and I'll take it from there."}</span></h1>
+        <h1>{greeting()}{h.kind !== "demo" ? `, ${h.name}` : ""}. <span>{h.briefing ?? "I'm ready when you are. Hand me a receipt, bill or warranty and I'll take it from there."}</span></h1>
         <div className="facts">
           <Link to="/documents"><b>{h.documents}</b> {h.documents === 1 ? "document" : "documents"} remembered</Link>
           <Link to="/deadlines"><b>{h.upcomingCount}</b> {h.upcomingCount === 1 ? "deadline" : "deadlines"} ahead</Link>
@@ -41,7 +41,7 @@ export function HomePage({ me, onUpload }: { me: Me; onUpload: () => void }) {
       <h2>Your Elf noticed something</h2>
       {h.insights.length ? <ul className="slips">{h.insights.map((i: any) => <Slip key={i.id} i={i} days={h.upcoming.find((d: any) => d.id === i.deadline_id)?.days} />)}</ul>
         : h.documents ? <Empty title="Nothing needs you right now">I'll keep checking, and I'll say so here the moment something does.</Empty>
-        : <Empty title="Your desk is clear" action={<button className="btn primary" onClick={onUpload}>Upload your first document</button>}>Start with a recent receipt or a bill that's coming up. {me.kind === "owner" && "You can also drop files into the Elf on Duty inbox in Box."}</Empty>}
+        : <Empty title="Your desk is clear" action={<button className="btn primary" onClick={onUpload}>Upload your first document</button>}>Start with a recent receipt or a bill that's coming up. {me.kind === "owner" ? "You can also drop files into the Elf on Duty inbox in Box." : <>Nothing to hand? Download a <a href="/api/samples/laptop-receipt" download>sample receipt</a> and its <a href="/api/samples/laptop-warranty" download>warranty</a>, then upload them both.</>}</Empty>}
     </section>
 
     <div className="two">

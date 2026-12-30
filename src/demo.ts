@@ -1,6 +1,7 @@
 import { all, get, newId, now, run, tx } from "./db.ts";
 import { config } from "./config.ts";
 import { log } from "./activity.ts";
+import { keepTotals } from "./allowance.ts";
 import { addDays, formatDate, today } from "./dates.ts";
 import { deleteFile } from "./storage.ts";
 import { ingest, reindex, settle, writeFields } from "./documents.ts";
@@ -73,9 +74,17 @@ function sampleCase(user: User, docs: Doc[]) {
 export function cleanUpDemos() {
   const cutoff = new Date(Date.now() - config.demo.ttlDays * 86_400_000).toISOString();
   for (const u of all<User>("SELECT * FROM users WHERE kind='demo' AND COALESCE(last_seen_at, created_at) < ?", cutoff)) removeUser(u.id);
+  // Accounts whose email address was never confirmed don't stay for ever.
+  for (const u of all<User>("SELECT * FROM users WHERE kind='member' AND recovery_email IS NULL AND COALESCE(last_seen_at, created_at) < ?", new Date(Date.now() - config.member.unconfirmedDays * 86_400_000).toISOString())) removeUser(u.id);
 }
 export function removeUser(id: string) {
   const files = all<Doc>("SELECT * FROM documents WHERE user_id = ?", id);
-  tx(() => { run("DELETE FROM document_search WHERE user_id = ?", id); run("DELETE FROM users WHERE id = ?", id); });
+  tx(() => {
+    keepTotals(get<User>("SELECT * FROM users WHERE id = ?", id)!);
+    // Mail already taken in stays marked, so it isn't shown to the owner as something new.
+    run("UPDATE mail_seen SET case_id = NULL, user_id = (SELECT id FROM users WHERE kind = 'owner') WHERE user_id = ? AND EXISTS (SELECT 1 FROM users WHERE kind = 'owner')", id);
+    run("DELETE FROM meta WHERE key = ?", `lock:${id}`);
+    run("DELETE FROM document_search WHERE user_id = ?", id); run("DELETE FROM users WHERE id = ?", id);
+  });
   files.forEach((d) => deleteFile(d.file));
 }

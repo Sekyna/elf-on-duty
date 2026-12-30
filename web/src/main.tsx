@@ -14,11 +14,11 @@ import { DeadlinesPage } from "./pages/Deadlines.tsx";
 import { AskPage } from "./pages/Ask.tsx";
 import { CasePage, CasesPage } from "./pages/Cases.tsx";
 import { ActivityPage } from "./pages/Activity.tsx";
-import { ConfirmPage, ResetPage, SignIn, USERNAME } from "./pages/Account.tsx";
+import { ConfirmBar, ConfirmPage, EnterPage, ResetPage, USERNAME } from "./pages/Account.tsx";
 import { SettingsPage } from "./pages/Settings.tsx";
 import { Footer, InfoPage, infoTitle, isInfo } from "./pages/Info.tsx";
 
-export interface Me { kind: "owner" | "demo"; name: string; timezone: string; hasDocs: boolean; freeAi: boolean; voice: boolean; savedQuestions: string[] | null }
+export interface Me { kind: "owner" | "member" | "demo"; confirm: { pending: string | null } | null; name: string; timezone: string; hasDocs: boolean; freeAi: boolean; voice: boolean; savedQuestions: string[] | null }
 const NAV = [["/", "Home", House], ["/documents", "Documents", Files], ["/deadlines", "Deadlines", CalendarClock], ["/ask", "Ask your Elf", MessageCircle], ["/activity", "Activity", ActivityIcon], ["/settings", "Settings", Cog]] as const;
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
@@ -30,9 +30,10 @@ function App() {
   if (path === "/setup") return <Setup onDone={load} />;
   if (path === "/reset") return <ResetPage onDone={load} />;
   if (path === "/confirm") return <ConfirmPage />;
-  if (path === "/owner" && me?.kind !== "owner") return <OwnerSignIn onDone={() => { go("/"); void load(); }} />;
+  // A demo can turn into an account. "/owner" is an earlier address of the sign-in page.
+  if (["/signin", "/signup", "/owner"].includes(path) && (!me || me.kind === "demo")) return <EnterPage up={path === "/signup"} onDone={() => { go("/"); void load(); }} />;
   if (!me) return isInfo(path) ? <PublicInfo path={path} /> : <Welcome onDone={load} />;
-  return <Shell me={me} path={path} onOut={() => { void api("/logout", { method: "POST" }).finally(() => { setMe(null); go(me.kind === "owner" ? "/owner" : "/"); }); }} />;
+  return <Shell me={me} path={path} onOut={() => { void api("/logout", { method: "POST" }).finally(() => { setMe(null); go("/"); }); }} />;
 }
 
 function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void }) {
@@ -64,14 +65,15 @@ function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void })
         <div className="aside-foot"><span>{me.kind === "demo" ? "Demo workspace" : me.name}</span><button className="icon" onClick={onOut} title={me.kind === "demo" ? "Leave the demo" : "Sign out"} aria-label={me.kind === "demo" ? "Leave the demo" : "Sign out"}><LogOut size={17} /></button></div>
       </aside>
       <div className="column">
-        {me.kind === "demo" && <p className="demo-bar"><strong>Demo workspace.</strong> Sample paperwork from fictional companies, visible only to you and removed after a few days.{saved && " What the AI read and wrote is saved from an earlier real run. Matching, dates, reminders and scheduled checks run live."}</p>}
-        {me.freeAi && <p className="demo-bar"><strong>Use sample papers only.</strong> Documents and questions here go to free AI models through OpenRouter, with Cloudflare as a backup. The companies behind the OpenRouter models may use them to improve their products, and people may review them.</p>}
+        {me.kind === "demo" && <p className="demo-bar"><strong>Demo workspace.</strong> Sample paperwork from fictional companies, visible only to you and removed after a few days.{saved && " What the AI read and wrote is saved from an earlier real run. Matching, dates, reminders and scheduled checks run live."} <Link to="/signup">Sign up</Link> to use your own papers.</p>}
+        {me.confirm && <ConfirmBar pending={me.confirm.pending} />}
+        {me.freeAi && <p className="demo-bar"><strong>{me.kind === "member" ? "Don't upload anything private." : "Use sample papers only."}</strong> Documents and questions here go to free AI models through OpenRouter, with Cloudflare as a backup. The companies behind the OpenRouter models may use them to improve their products, and people may review them.</p>}
         <div className="topbar"><Link to="/" className="brand small"><img src="/elf.svg" alt="" width={30} height={30} /><span>Elf on Duty</span></Link><div className="top-actions"><Link to="/ask" className="ask-link" aria-current={at === "/ask" ? "page" : undefined}><MessageCircle size={18} aria-hidden />Ask your Elf</Link><Bells /></div></div>
         <main id="main" tabIndex={-1} onMouseDownCapture={guard} onClickCapture={guard} onSubmitCapture={guard}>{page}</main>
         <Footer path={at} />
       </div>
       <button className="fab" onClick={pick} aria-label="Upload documents"><Upload size={22} /></button>
-      {blocked && <Dialog title="Demo only" onClose={() => setBlocked(false)}><p>{saved ? "This feature is switched off in the public demo. You can still hand over the sample papers on Home and pick a question in Ask your Elf." : "This part only works in the owner's workspace. You can still upload a sample paper, ask your Elf anything and change dates or details."}</p></Dialog>}
+      {blocked && <Dialog title="Demo only" onClose={() => setBlocked(false)}><p>{saved ? "This works once you sign up. In the demo, you can hand over the sample papers on Home and pick a question in Ask your Elf." : "This works once you sign up. In the demo, you can upload a sample paper, ask your Elf anything and change dates or details."}</p><div className="row end"><button className="btn primary" onClick={() => { setBlocked(false); go("/signup"); }}>Sign up</button></div></Dialog>}
       {over && <div className="drop"><div><Elf mood="working" size={130} /><h2>Hand it over</h2><p>PDF, PNG or JPG, up to 15 MB each</p></div></div>}
     </div>
   );
@@ -94,21 +96,16 @@ function Bells() {
 }
 
 function Welcome({ onDone }: { onDone: () => void }) {
-  const [busy, run] = useBusy(), [shut, setShut] = useState(false);
+  const [busy, run] = useBusy(), [open, setOpen] = useState(true);
+  useEffect(() => { void api("/signin").then((r) => setOpen(r.signup)).catch(() => {}); }, []);
   const demo = () => run(async () => { await api("/demo", { body: { timezone } }); go("/"); onDone(); });
   return <div className="outside"><div className="welcome"><div className="welcome-in">
     <Elf size={190} mood={busy ? "working" : "on_duty"} />
     <h1>Your paperwork takes care of itself.</h1>
     <p className="lead">Hand your Elf a receipt, bill or warranty. It reads it, remembers it, and wakes up on its own to warn you before a date slips past.</p>
-    <div className="row middle enter"><button className="btn primary big" disabled={busy} onClick={demo}>{busy ? "Setting out sample paperwork" : "Try the demo"}</button><button className="btn big" onClick={() => setShut(true)}>Sign in</button><button className="btn big" onClick={() => setShut(true)}>Sign up</button></div>
-    <p className="fine">The demo gives you a private workspace with sample documents. No account needed.</p>
-    {shut && <Dialog title="Demo only" onClose={() => setShut(false)}><p>Sign-in and sign-up aren't open to visitors. You can look around with sample paperwork in the demo, without an account.</p><div className="row end"><button className="btn primary" disabled={busy} onClick={() => { setShut(false); void demo(); }}>Try the demo</button></div></Dialog>}
+    <div className="row middle enter">{open && <button className="btn primary big" onClick={() => go("/signup")}>Sign up</button>}<button className={`btn big ${open ? "" : "primary"}`} onClick={() => go("/signin")}>Sign in</button></div>
+    <button className="textbtn" disabled={busy} onClick={demo}>{busy ? "Setting out sample paperwork" : "Or try the demo, no account needed"}</button>
   </div></div><Footer /></div>;
-}
-
-/** The owner's way in. Visitors aren't sent here; the password and the limit on tries are what protect it. */
-function OwnerSignIn({ onDone }: { onDone: () => void }) {
-  return <div className="outside"><div className="welcome"><div className="welcome-in"><Elf size={150} /><h1>Welcome back</h1><p className="lead">This page is only for the owner of this Elf.</p><SignIn onDone={onDone} onBack={() => go("/")} /></div></div><Footer /></div>;
 }
 
 function Setup({ onDone }: { onDone: () => void }) {

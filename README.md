@@ -4,23 +4,29 @@
 
 Hand your Elf a receipt, bill, warranty or subscription. It reads the document, remembers it, works out the dates that matter, and wakes up on its own to warn you before one slips past. It lives on a [Fly.io Sprite](https://fly.io/sprites), so it keeps working when your browser is closed.
 
-**Try it:** https://use-elf-on-duty.fly.dev (choose **Try the demo**, no account needed)
+**Try it:** https://use-elf-on-duty.fly.dev (sign up, or try the demo without an account)
 
 > **It woke by itself, read a company's reply and emailed its owner about a GBP 229.00 refund, in 11 seconds.** That was on the live Sprite, on its schedule, with real email. The receipt was fictional and the owner played the company. [See the log](docs/evidence/13-unattended-reply.txt)
 
 ![Home in the demo: an energy bill is due tomorrow, and three cases with companies are being followed](docs/images/home.png)
 
-## Try it in 60 seconds
+## Try it
 
-1. Open the [app](https://use-elf-on-duty.fly.dev) and choose **Try the demo**.
-2. On **Home**, choose **Hand over the receipt**. The Elf opens its reading of a sample laptop receipt.
-3. Back on **Home**, choose **Hand over the warranty**. It matches the two and starts watching the expiry date.
-4. In **Ask your Elf**, pick **"What should I know about my laptop?"** and follow the references. Then pick the warranty claim question: the draft waits for approval.
-5. Open **On the case** from **Home** to see how it follows a refund a company has promised.
+**With your own account**
 
-To see it work alone, close the browser and come back after the next hourly check. **Activity** shows what it did while you were away.
+1. Open the [app](https://use-elf-on-duty.fly.dev), choose **Sign up**, then open the link in the email it sends you.
+2. Upload a receipt, bill or warranty. **Home** has a sample receipt and warranty to download if you don't have one to hand. Please don't upload anything private: free AI services read it.
+3. In **Ask your Elf**, ask about it by text or voice, or have it draft a claim. Nothing is sent until you approve it.
+4. Close the browser. Your Elf checks every hour, and emails you as dates get close.
 
-The demo's AI readings and answers are saved from a real run, and its cases are labelled simulations. Anything that would add, change or send something shows a "Demo only" message. The AI, voice and email run live in the owner's workspace; the tests below show them working.
+**Without an account, in 60 seconds**
+
+1. Choose **Or try the demo**.
+2. On **Home**, choose **Hand over the receipt**, then **Hand over the warranty**. It matches the two and starts watching the expiry date.
+3. In **Ask your Elf**, pick **"What should I know about my laptop?"** and follow the references. Then pick the warranty claim question: the draft waits for approval.
+4. Open **On the case** from **Home** to see how it follows a refund a company has promised.
+
+The demo's AI readings and answers are saved from a real run, and its cases are labelled simulations. Anything that would add, change or send something shows a "Demo only" message.
 
 | Following a promised refund | Answers with references, by text or voice |
 |---|---|
@@ -58,8 +64,9 @@ Run on the live Sprite from 28 to 30 December 2026 (times in UTC), using fiction
 | Voice | A spoken sample question was understood word for word, and a 516-character answer was ready to play in 3.6 seconds. That speech was computer-made. The owner then asked a question aloud in the live app, got the right two deadlines in 9 seconds, and reported that the answer was read to them. They reported that voice worked on their phone too | [14-voice.txt](docs/evidence/14-voice.txt) |
 | Password recovery | The owner confirmed a recovery email, asked for a reset link on a phone and chose a new password. Both emails arrived, and every earlier sign-in was closed | [15-password-reset.txt](docs/evidence/15-password-reset.txt) |
 | **The backup AI** | Tried from a demo workspace while live AI was switched on for visitors. Signed out, with OpenRouter's allowance used up, Cloudflare read a PDF and a photo-style receipt, answered from them with references and drafted a warranty claim in 10 seconds. The app asked for the backup's dates to be confirmed, and refused to send the email. The same visit also passed with OpenRouter available | [16-live-demo.txt](docs/evidence/16-live-demo.txt) |
+| **Signing up** | In a throwaway copy on the Sprite, with real AI and email: a new person signed up, confirmed their address, had a sample receipt read, got an answer, approved an email and deleted the account. A second person was refused the first one's paper and email | [17-accounts.txt](docs/evidence/17-accounts.txt) |
 
-**Automated tests:** 110 pass (`npm test`). They use stand-ins for the AI and the connectors.
+**Automated tests:** 124 pass (`npm test`). They use stand-ins for the AI and the connectors.
 
 ## Limits
 
@@ -67,7 +74,8 @@ Run on the live Sprite from 28 to 30 December 2026 (times in UTC), using fiction
 - **Companies were played by the owner.** No real company has replied to it yet.
 - **AI can misread a document.** Check dates, amounts and drafts against the original. The Elf asks when a detail is unclear, and it never makes payments.
 - **Use sample papers only on the free AI plans.** The services may use what they are sent.
-- **One owner.** Sign-in and sign-up are closed to visitors, so everyone else gets the demo.
+- **Shared free allowances.** Everyone who signs up shares about 35 OpenRouter requests a day, then a Cloudflare allowance. After that, papers wait in the queue until midnight UTC.
+- **One inbox.** Everyone's emails to companies go out from the Elf's own address. A reply that could belong to more than one person is shown to nobody.
 - **Checks are hourly.** A reply can wait up to an hour to be read. Sleep times are measured to within about 5 seconds.
 - **Deleting a document in the app leaves its copy in Box.**
 
@@ -86,6 +94,8 @@ Sprites Automation ──► src/agent/run.ts ───┘
 - **Dates are code, not AI.** The model extracts what is printed; `src/deadlines.ts` calculates dates. It never assumes a standard return policy.
 - **Reminders are not repeated.** Each has a unique key in the database, so overlapping runs cannot create it twice.
 - **Sleep is measured.** The web service writes a heartbeat; a gap shows that the Sprite was suspended (`src/agent/heartbeat.ts`).
+- **Each account is separate.** The tests try every route into another person's papers, dates, drafts and cases. Box and the connections belong to the owner only.
+- **One automation wakes the Sprite for everyone.** It uses the fewest wake-ups that cover each person's chosen times, and skips anyone who isn't due.
 - **Uploaded documents are untrusted.** Text inside them is treated as data, and the chat has no tool that can send anything.
 - **Connector credentials stay with Fly.** The app calls the Sprites gateway and never sees the keys.
 
@@ -151,9 +161,17 @@ The script builds the app, copies it over, starts the `http` service and leaves 
 
 The URL is private to your Fly organization by default. Making it public lets anyone try the demo. Demo workspaces are separate from yours, can't send email or reach Box, and are removed after 3 days.
 
-**The public demo doesn't call the AI.** Visitors see document readings, answers and a claim draft recorded from a real run on the sample papers, labelled as saved. Matching, dates, reminders and scheduled checks run live. Visitors see every feature except the connections, but anything that would add, change or send something shows a "Demo only" pop-up, and the server refuses it too. Sign-in and sign-up are closed to visitors: the owner signs in at `/owner` on the app's address.
+**Sign-ups are off until you turn them on.** Put `ELF_SIGNUPS=1` in `.env.deploy` and deploy again. People who sign up:
 
-- To give visitors the live AI and voice, set `ELF_DEMO_LIVE_AI=1` for the web service. Every request is counted: each demo gets up to 15 OpenRouter requests a day, all demos together 70% of the allowance, and visitors stop when 90% of it is gone, which keeps some for the owner. Cloudflare's allowance is shared out the same way and is used next. Voice is capped at 30 minutes of recordings and 20,000 characters read aloud a day, all together (`voice` in `src/config.ts`).
+- confirm their email address before the app emails them or a company for them, and get reminders at that address only.
+- can approve 3 emails to companies a day each, 15 all together, to keep the app from being used for spam. `ELF_MEMBER_LETTERS=0` stops those emails.
+- share the AI and voice limits below, which keep some of the allowance for you. Deleting an account doesn't hand back what it used.
+- can delete their account and everything in it from **Settings**. Accounts that never confirm an address go after 14 days without use.
+
+**The public demo doesn't call the AI.** It shows document readings, answers and a claim draft recorded from a real run on the sample papers, labelled as saved. Matching, dates, reminders and scheduled checks run live. The server refuses anything that would add, change or send something.
+
+- To give demo visitors the live AI and voice too, set `ELF_DEMO_LIVE_AI=1` for the web service.
+- Every request is counted: each account or demo gets up to 15 OpenRouter requests a day, all of them together 70% of the allowance, and they stop when 90% of it is gone, which keeps some for the owner. Cloudflare's allowance is shared out the same way and is used next. Voice is capped at 30 minutes of recordings and 20,000 characters read aloud a day, all together (`voice` in `src/config.ts`).
 - To record those results again, run `scripts/record-demo.ts` (instructions are in the file).
 - The app asks search engines not to list it.
 

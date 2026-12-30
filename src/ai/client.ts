@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { config } from "../config.ts";
 import { connector } from "../connectors/gateway.ts";
-import { all, get, run } from "../db.ts";
+import { count, usedBy, usedByAll, usedByGuests } from "../allowance.ts";
 import type { User } from "../types.ts";
 
 export class AiError extends Error {
@@ -29,42 +29,35 @@ export async function claude(): Promise<{ client: Anthropic; base: Base }> {
   throw new AiError("I can't read or think yet: no AI connector is connected.", true, true);
 }
 
-/** A visitor may not use this AI any more today. Another one may still have room. */
-export class OutOfAllowance extends AiError {}
-export const utcDay = () => new Date().toISOString().slice(0, 10); // OpenRouter's allowance starts again at midnight UTC
+/** This person may not use this AI any more today. Another one may still have room. Their papers wait in the queue. */
+export class OutOfAllowance extends AiError { constructor(message: string) { super(message, true, true); } }
+const guest = (user: User) => user.kind !== "owner";
+const allowanceGone = (user: User) => new OutOfAllowance(`${user.kind === "demo" ? "Visitors have used up today's shared allowance for live answers" : "Today's free AI allowance, which everyone here shares, is used up"}. It starts again at midnight UTC.${user.kind === "demo" ? " Until then, the sample laptop papers and the suggested laptop and headphones questions open saved results." : ""}`);
 /** One question can take several requests, so requests are what is counted against the shared allowance. */
-const used = (what: "requests" | "neurons", where: string, ...args: string[]) => get<{ n: number }>(`SELECT COALESCE(SUM(${what}),0) AS n FROM ai_usage JOIN users ON users.id = user_id WHERE day = ? AND ${where}`, utcDay(), ...args)!.n;
-const allowanceGone = () => new OutOfAllowance("Visitors have used up today's shared allowance for live answers. It starts again at midnight UTC. Until then, the sample laptop papers and the suggested laptop and headphones questions open saved results.");
-const nearlyOut = () => used("requests", "1=1") >= Math.floor(config.requestsPerDay * config.demo.requestStop);
+const nearlyOut = () => usedByAll("requests") >= Math.floor(config.requestsPerDay * config.demo.requestStop);
 
 /** Called for every request to the shared free model. The owner is never stopped here. */
 export function spendRequest(user: User) {
-  if (user.kind === "demo" && nearlyOut()) throw allowanceGone();
-  run("INSERT INTO ai_usage(user_id, day, calls, requests) VALUES (?,?,0,1) ON CONFLICT(user_id, day) DO UPDATE SET requests = requests + 1", user.id, utcDay());
+  if (guest(user) && nearlyOut()) throw allowanceGone(user);
+  count(user, "requests", 1);
 }
-
-/** Checked before a visitor's job starts on the shared free model, so it isn't cut off half-way. */
+/** Checked before a job starts on the shared free model, so it isn't cut off half-way. */
 export function mayRequest(user: User) {
-  if (user.kind !== "demo") return;
-  if (used("requests", "user_id = ?", user.id) >= config.demo.requestsEach) throw new OutOfAllowance("This demo workspace has used its share of live answers for today, so that others can try it too. It starts again at midnight UTC.");
-  if (nearlyOut() || used("requests", "kind = 'demo'") >= Math.floor(config.requestsPerDay * config.demo.requestShare)) throw allowanceGone();
+  if (!guest(user)) return;
+  if (usedBy(user, "requests") >= config.demo.requestsEach) throw new OutOfAllowance(`${user.kind === "demo" ? "This demo workspace has" : "You've"} used ${user.kind === "demo" ? "its" : "your"} share of live answers for today, so that others can try it too. It starts again at midnight UTC.`);
+  if (nearlyOut() || usedByGuests("requests") >= Math.floor(config.requestsPerDay * config.demo.requestShare)) throw allowanceGone(user);
 }
 /** The same sharing for Cloudflare, which counts "neurons". Call it with 0 before a request, and with what it used after. */
 export function spendNeurons(user: User, n: number) {
-  if (!n && user.kind === "demo" && (used("neurons", "user_id = ?", user.id) >= config.demo.neuronsEach || used("neurons", "kind = 'demo'") >= config.neuronsPerDay * config.demo.requestShare || used("neurons", "1=1") >= config.neuronsPerDay * config.demo.requestStop)) throw allowanceGone();
-  if (n) run("INSERT INTO ai_usage(user_id, day, calls, neurons) VALUES (?,?,0,?) ON CONFLICT(user_id, day) DO UPDATE SET neurons = neurons + excluded.neurons", user.id, utcDay(), n);
+  if (!n && guest(user) && (usedBy(user, "neurons") >= config.demo.neuronsEach || usedByGuests("neurons") >= config.neuronsPerDay * config.demo.requestShare || usedByAll("neurons") >= config.neuronsPerDay * config.demo.requestStop)) throw allowanceGone(user);
+  if (n) count(user, "neurons", n);
 }
 
 export function spendCall(user: User) {
-  const day = utcDay();
-  if (user.kind === "demo") {
-    // Every AI call passes through here, so this holds even if a caller forgets to use the saved results.
-    if (!config.demo.liveAi) throw new AiError("This public demo uses saved results and doesn't call the AI.");
-    const mine = get<{ calls: number }>("SELECT calls FROM ai_usage WHERE user_id = ? AND day = ?", user.id, day)?.calls ?? 0;
-    const total = all<{ n: number }>("SELECT COALESCE(SUM(calls),0) AS n FROM ai_usage JOIN users ON users.id = user_id WHERE kind = 'demo' AND day = ?", day)[0]!.n;
-    if (mine >= config.demo.aiCallsPerDay || total >= config.demo.aiCallsPerDayAllDemos) throw new AiError("This demo has used up its thinking for today. Please come back tomorrow.");
-  }
-  run("INSERT INTO ai_usage(user_id, day, calls) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET calls = calls + 1", user.id, day);
+  // Every AI call passes through here, so this holds even if a caller forgets to use the saved results.
+  if (user.kind === "demo" && !config.demo.liveAi) throw new AiError("This public demo uses saved results and doesn't call the AI.");
+  if (guest(user) && (usedBy(user, "calls") >= config.demo.aiCallsPerDay || usedByGuests("calls") >= config.demo.aiCallsPerDayAllDemos)) throw user.kind === "demo" ? new AiError("This demo has used up its thinking for today. Please come back tomorrow.") : allowanceGone(user);
+  count(user, "calls", 1);
 }
 
 export function explainAiError(e: unknown): AiError {

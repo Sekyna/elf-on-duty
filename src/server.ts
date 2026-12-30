@@ -16,13 +16,14 @@ import { bucketOf, fieldsOf, linkedDocs } from "./deadlines.ts";
 import { correctField, ingest, mustDoc, processDocument, removeDocument, searchDocs } from "./documents.ts";
 import { prefsOf, review, shift } from "./agent/cycle.ts";
 import { startHeartbeat } from "./agent/heartbeat.ts";
-import { ensureSchedule, keepAwake, readAutomation } from "./schedule.ts";
+import { ensureSchedule, keepAwake, readAutomation, slots } from "./schedule.ts";
 import { createDemo, createUser } from "./demo.ts";
 import { buildSamples, HANDS_ON, renderSample } from "./samples.ts";
 import { ask } from "./ai/chat.ts";
 import { SAVED_QUESTIONS, savedOnly, visitorAnswer } from "./ai/saved.ts";
 import { AiError } from "./ai/client.ts";
-import { accountView, checkLogin, confirmRecovery, forgot, needsUsername, resetPassword, saveAccount } from "./account.ts";
+import { reserveMail } from "./allowance.ts";
+import { accountView, checkLogin, confirmRecovery, deleteAccount, forgot, needsUsername, resetPassword, saveAccount, signUp, signupsOpen, startConfirm } from "./account.ts";
 import { approveAndSend, mustAction } from "./actions.ts";
 import { boxStatus } from "./connectors/box.ts";
 import { elfInbox, mailStatus, sendMail } from "./connectors/agentmail.ts";
@@ -75,6 +76,7 @@ app.post("/api/setup", async (c) => {
   if (limited("setup", 10, 600_000)) throw new UserError("Too many tries. Wait a few minutes.", 429);
   const b = await body(c, z.object({ token: z.string(), name: z.string().trim().min(1).max(60), username, password, timezone: tz }));
   if (!setupTokenValid(b.token)) throw new UserError("This setup link has expired or was already used. Make a new one on the Sprite.", 403);
+  if (get("SELECT 1 FROM users WHERE username=? COLLATE NOCASE AND kind<>'owner'", b.username)) throw new UserError("That username is taken.", 409);
   const hash = await hashPassphrase(b.password);
   if (!setupTokenValid(b.token)) throw new UserError("This setup link was already used.", 403);
   clearSetupToken();
@@ -87,27 +89,34 @@ app.post("/api/setup", async (c) => {
   return c.json({ ok: true });
 });
 app.post("/api/login", async (c) => {
-  if (limited("login", 8, 600_000)) throw new UserError("Too many tries. Wait ten minutes and try again.", 429);
   const b = await body(c, z.object({ username: z.string().max(200).default(""), password: z.string().max(200) }));
   signIn(c, await checkLogin(b.username, b.password));
   return c.json({ ok: true });
 });
-app.get("/api/signin", (c) => c.json({ username: needsUsername() }));
+app.get("/api/signin", (c) => c.json({ username: needsUsername(), signup: signupsOpen() }));
+app.post("/api/signup", async (c) => {
+  const b = await body(c, z.object({ name: z.string().trim().min(1).max(60), username, email: z.email().max(200), password, timezone: tz }));
+  const user = await signUp(b);
+  signIn(c, user);
+  await shift(user.id, "manual", null, null);
+  void ensureSchedule();
+  return c.json({ ok: true });
+});
 app.post("/api/forgot", async (c) => {
-  if (limited("forgot", 20, 3_600_000)) throw new UserError("Too many tries. Please try again later.", 429);
+  if (limited("forgot", 60, 3_600_000)) throw new UserError("Too many tries. Please try again later.", 429);
   const b = await body(c, z.object({ who: z.string().trim().min(1).max(200) }));
   await keepAwake(60); // the email goes out after this answer
   forgot(b.who);
   return c.json({ ok: true });
 });
 app.post("/api/reset", async (c) => {
-  if (limited("reset", 10, 600_000)) throw new UserError("Too many tries. Wait a few minutes.", 429);
+  if (limited("reset", 60, 600_000)) throw new UserError("Too many tries. Wait a few minutes.", 429);
   const b = await body(c, z.object({ token: z.string().max(200), password }));
   signIn(c, await resetPassword(b.token, b.password));
   return c.json({ ok: true });
 });
 app.post("/api/confirm", async (c) => {
-  if (limited("confirm", 10, 600_000)) throw new UserError("Too many tries. Wait a few minutes.", 429);
+  if (limited("confirm", 60, 600_000)) throw new UserError("Too many tries. Wait a few minutes.", 429);
   confirmRecovery((await body(c, z.object({ token: z.string().max(200) }))).token);
   return c.json({ ok: true });
 });
@@ -138,7 +147,7 @@ api.use("*", async (c, next) => {
 const uid = (c: Context<Env>) => c.get("user").id;
 
 /* ---------- Home ---------- */
-api.get("/me", async (c) => { const u = c.get("user"); const saved = savedOnly(u); return c.json({ voice: !saved && (await voiceReady()), savedQuestions: saved ? SAVED_QUESTIONS : null, freeAi: !saved && ((!config.geminiPaid && (await usesGemini())) || (config.openrouterModel.endsWith(":free") && (await usesOpenRouter(u)))), kind: u.kind, name: u.name, timezone: u.timezone, hasDocs: !!get("SELECT 1 FROM documents WHERE user_id=?", u.id) }); });
+api.get("/me", async (c) => { const u = c.get("user"); const saved = savedOnly(u); return c.json({ voice: !saved && (await voiceReady()), savedQuestions: saved ? SAVED_QUESTIONS : null, freeAi: !saved && ((!config.geminiPaid && (await usesGemini())) || (config.openrouterModel.endsWith(":free") && (await usesOpenRouter(u)))), confirm: u.kind === "member" && !u.recovery_email ? { pending: accountView(u).pending } : null, kind: u.kind, name: u.name, timezone: u.timezone, hasDocs: !!get("SELECT 1 FROM documents WHERE user_id=?", u.id) }); });
 
 const AWAY_MS = 20 * 60_000;
 api.get("/home", async (c) => {
@@ -150,7 +159,7 @@ api.get("/home", async (c) => {
   const insights = all<any>("SELECT i.*, d.title AS document_title FROM insights i LEFT JOIN documents d ON d.id = i.document_id LEFT JOIN deadlines x ON x.id = i.deadline_id WHERE i.user_id=? AND i.state='active' ORDER BY i.severity DESC, x.due_date IS NULL, x.due_date, i.first_seen DESC", u.id);
   const open = all<Deadline>("SELECT * FROM deadlines WHERE user_id=? AND status='open' ORDER BY due_date", u.id).map((d) => ({ ...d, days: daysBetween(day, d.due_date), bucket: bucketOf(d, day) })).filter((d) => d.bucket !== "completed");
   const working = !!get("SELECT 1 FROM agent_runs WHERE user_id=? AND status='running' AND started_at > ?", u.id, new Date(Date.now() - 12 * 60_000).toISOString()) || !!get("SELECT 1 FROM documents WHERE user_id=? AND status='processing'", u.id);
-  const paused = !!get<{ p: number }>("SELECT schedule_paused AS p FROM preferences p JOIN users u ON u.id=p.user_id WHERE u.kind='owner'")?.p;
+  const p = prefsOf(u.id), paused = u.kind === "demo" ? !auto?.enabled && !!auto : !!p.schedule_paused;
   const status = working ? "working" : insights.some((i) => i.severity >= 3) ? "attention" : paused ? "sleeping" : "on_duty";
   let away = null;
   if (u.away_since) {
@@ -163,7 +172,7 @@ api.get("/home", async (c) => {
     documents: get<{ n: number }>("SELECT COUNT(*) AS n FROM documents WHERE user_id=?", u.id)!.n,
     upcoming: open.slice(0, 5), upcomingCount: open.length,
     activity: all("SELECT a.*, d.title AS document_title FROM activity a LEFT JOIN documents d ON d.id=a.document_id WHERE a.user_id=? ORDER BY a.id DESC LIMIT 6", u.id),
-    nextRun: paused ? null : (auto?.next ?? null), scheduled: !!auto?.enabled,
+    nextRun: paused || !auto?.enabled ? null : u.kind === "demo" ? auto.next : slots(p, u.timezone).next.toISOString(), scheduled: !!auto?.enabled,
     lastRun: get("SELECT started_at, trigger, slept_seconds, status FROM agent_runs WHERE user_id=? AND status != 'running' ORDER BY started_at DESC LIMIT 1", u.id) ?? null,
     drafts: all("SELECT * FROM actions WHERE user_id=? AND status IN ('awaiting_approval','failed') AND NOT EXISTS (SELECT 1 FROM cases s WHERE s.id=actions.case_id AND s.simulated=1) ORDER BY created_at DESC", u.id),
     cases: casesOf(u, true), won: wonBack(u.id),
@@ -293,7 +302,7 @@ api.post("/chat", async (c) => {
 api.delete("/chat", (c) => { run("DELETE FROM chat_messages WHERE user_id=?", uid(c)); return c.json({ ok: true }); });
 
 /* ---------- Voice ---------- */
-// Every use spends the owner's credit, so visitors share a small daily amount (see reserve in voice.ts).
+// Every use spends the owner's credit, so everyone else shares a small daily amount (see reserve in voice.ts).
 api.post("/voice/transcribe", bodyLimit({ maxSize: MAX_CLIP, onError: () => { throw new UserError("That recording is too long. Please keep it under a minute.", 413); } }), async (c) => c.json({ text: await transcribe(c.get("user"), await c.req.arrayBuffer(), c.req.header("content-type") ?? "") }));
 api.post("/voice/speak", async (c) => c.body(new Uint8Array(await speak(c.get("user"), (await body(c, z.object({ text: z.string().trim().min(1).max(20_000) }))).text)), 200, { "Content-Type": "audio/mpeg" }));
 
@@ -361,8 +370,9 @@ api.get("/settings", async (c) => {
   const view = (s: typeof box) => s && { state: s.state, setupUrl: s.setupUrl, reason: s.reason };
   return c.json({
     kind: u.kind, name: u.name, timezone: u.timezone, onSprite: config.onSprite, email: p.email, email_enabled: !!p.email_enabled, attach_documents: !!p.attach_documents, offsets: JSON.parse(p.offsets), muted_types: JSON.parse(p.muted_types),
-    schedule: p.schedule, schedule_hour: p.schedule_hour, schedule_minute: p.schedule_minute, schedule_paused: !!p.schedule_paused, automation: auto,
-    account: owner ? accountView(u) : null,
+    schedule: p.schedule, schedule_hour: p.schedule_hour, schedule_minute: p.schedule_minute, schedule_paused: !!p.schedule_paused,
+    automation: auto && u.kind !== "demo" ? { ...auto, enabled: auto.enabled && !p.schedule_paused, next: slots(p, u.timezone).next.toISOString(), last: get<{ at: string }>("SELECT started_at AS at FROM agent_runs WHERE user_id=? AND trigger='schedule' ORDER BY started_at DESC LIMIT 1", u.id)?.at ?? null } : auto,
+    account: u.kind !== "demo" ? accountView(u) : null, mail: u.kind === "demo" ? false : (await mailStatus()).state === "connected",
     connectors: owner ? { box: view(box), agentmail: view(mail), ...(config.gemini ? { gemini: view(gem) } : {}), cloudflare: { state: !config.onSprite ? "unavailable" : (await usesCloudflare(fresh)) ? "connected" : "available" }, deepgram: view(voice), openrouter: { state: !config.onSprite ? "unavailable" : router ? "connected" : "available" }, claude: view(claudeKey?.state === "connected" ? claudeKey : claudeOne) } : null,
     memories: all("SELECT id, text, created_at FROM memories WHERE user_id=? ORDER BY created_at DESC", u.id),
   });
@@ -372,13 +382,15 @@ api.put("/settings", async (c) => {
     name: z.string().trim().min(1).max(60), timezone: tz, email: z.union([z.email(), z.literal("")]), email_enabled: z.boolean(), attach_documents: z.boolean(),
     offsets: z.array(z.number().int().min(0).max(90)).max(8), muted_types: z.array(z.enum(DEADLINE_TYPES)),
     schedule: z.enum(["quarter", "hourly", "six_hours", "daily"]), schedule_hour: z.number().int().min(0).max(23), schedule_minute: z.number().int().min(0).max(59).default(0), schedule_paused: z.boolean(),
-  })), u = c.get("user"), owner = u.kind === "owner";
+  })), u = c.get("user"), owner = u.kind === "owner", member = u.kind === "member";
+  // People who signed up get reminders only at the address they confirmed. Their checks start on a quarter of an hour, so that a few wake-ups cover everyone.
+  if (member) Object.assign(b, { email: u.recovery_email ?? "", schedule: b.schedule === "quarter" ? "hourly" : b.schedule, schedule_minute: Math.floor(b.schedule_minute / 15) * 15 });
   tx(() => {
-    run("UPDATE users SET name=?, timezone=? WHERE id=?", owner ? b.name : u.name, b.timezone, u.id);
+    run("UPDATE users SET name=?, timezone=? WHERE id=?", owner || member ? b.name : u.name, b.timezone, u.id);
     run("UPDATE preferences SET email=?, email_enabled=?, attach_documents=?, offsets=?, muted_types=?, schedule=?, schedule_hour=?, schedule_minute=?, schedule_paused=? WHERE user_id=?",
-      owner ? b.email || null : null, owner && b.email && b.email_enabled ? 1 : 0, b.attach_documents ? 1 : 0, JSON.stringify([...new Set(b.offsets)].sort((x, y) => y - x)), JSON.stringify(b.muted_types), b.schedule, b.schedule_hour, b.schedule_minute, b.schedule_paused ? 1 : 0, u.id);
+      owner || member ? b.email || null : null, (owner || member) && b.email && b.email_enabled ? 1 : 0, b.attach_documents ? 1 : 0, JSON.stringify([...new Set(b.offsets)].sort((x, y) => y - x)), JSON.stringify(b.muted_types), b.schedule, b.schedule_hour, b.schedule_minute, b.schedule_paused ? 1 : 0, u.id);
   });
-  if (owner) await ensureSchedule();
+  if (owner || member) await ensureSchedule();
   review(get<User>("SELECT * FROM users WHERE id=?", u.id)!);
   return c.json({ ok: true });
 });
@@ -386,14 +398,27 @@ api.put("/account", async (c) => {
   const b = await body(c, z.object({ current: z.string().max(200), username, password: password.optional(), recovery_email: z.union([z.email().max(200), z.literal("")]) }));
   return c.json({ ok: true, ...(await saveAccount(c.get("user"), b, c.req.header("origin") ?? new URL(c.req.url).origin, getCookie(c, COOKIE))) });
 });
+api.post("/account/confirm-email", async (c) => {
+  const u = c.get("user"), b = await body(c, z.object({ email: z.email().max(200) }));
+  if (u.kind !== "member" || u.recovery_email) throw new UserError("Change your email address in Settings.", 409);
+  await startConfirm(u, b.email);
+  return c.json({ ok: true });
+});
+api.post("/account/delete", async (c) => {
+  await deleteAccount(c.get("user"), (await body(c, z.object({ password: z.string().max(200) }))).password);
+  deleteCookie(c, COOKIE, { path: "/" });
+  void ensureSchedule();
+  return c.json({ ok: true });
+});
 api.post("/settings/test-email", async (c) => {
   const u = c.get("user"), p = prefsOf(u.id);
-  if (u.kind !== "owner") throw new UserError("Demo workspaces can't send real email.", 403);
+  if (u.kind === "demo") throw new UserError("Demo workspaces can't send real email.", 403);
   if (!p.email) throw new UserError("Save your email address first.");
-  if (limited("test-email", 3, 600_000)) throw new UserError("That's enough test emails for now.", 429);
+  if (limited(`test-email:${u.id}`, 3, 600_000)) throw new UserError("That's enough test emails for now.", 429);
+  reserveMail(u);
   await sendMail({ to: p.email, subject: "Your Elf can reach you", text: `Hello ${u.name},\n\nThis is a test. Reminders about your paperwork will arrive from this address.\n\nYour Elf` });
   log(u.id, "notify", "Sent you a test email.");
-  return c.json({ ok: true, from: await elfInbox() });
+  return c.json({ ok: true, ...(u.kind === "owner" ? { from: await elfInbox() } : {}) });
 });
 api.delete("/memories/:id", (c) => { run("DELETE FROM memories WHERE id=? AND user_id=?", c.req.param("id"), uid(c)); return c.json({ ok: true }); });
 api.all("*", () => { throw new UserError("There's nothing here.", 404); });

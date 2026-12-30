@@ -31,12 +31,16 @@ export const config = {
   gateway: process.env.ELF_GATEWAY ?? "http://sprite.internal/v1/gateway",
   /** The address to put in account emails, when people reach the app through a forwarder. Otherwise, the one the owner was signed in at. */
   publicUrl: process.env.ELF_PUBLIC_URL?.replace(/\/$/, "") || null as string | null,
+  /** Set to 1 to let anyone create an account. Each person's papers stay separate, and everyone shares the free allowances below. */
+  signups: process.env.ELF_SIGNUPS === "1",
+  /** Limits for people who sign up. The mail limits stop the app from being used for spam. "Letters" are emails to companies. Set ELF_MEMBER_LETTERS=0 to stop those. */
+  member: { max: 200, maxDocs: 100, maxBytes: 60 * 1024 * 1024, mailsEach: 10, mailsAll: 60, lettersEach: 3, lettersAll: Number(process.env.ELF_MEMBER_LETTERS ?? 15), unconfirmedDays: 14 },
   automationName: "elf-shift",
   maxUploadBytes: 15 * 1024 * 1024,
   maxDocsPerUser: 1000,
-  /** What OpenRouter allows in a day (UTC) on free models: 50, or more once credit has been bought. Everyone shares it, so visitors may use 70%, and stop while a tenth is left for the owner. */
+  /** What OpenRouter allows in a day (UTC) on free models: 50, or more once credit has been bought. Everyone shares it, so people other than the owner may use 70%, and stop while a tenth is left for the owner. */
   requestsPerDay: Number(process.env.ELF_OPENROUTER_DAILY ?? 50),
-  /** Visitors see saved results and can't change anything. Set ELF_DEMO_LIVE_AI=1 to give them the live AI, within the limits below. */
+  /** Visitors see saved results and can't change anything. Set ELF_DEMO_LIVE_AI=1 to give them the live AI. The AI and voice limits below are for demos and for people who sign up. */
   demo: { liveAi: process.env.ELF_DEMO_LIVE_AI === "1", requestShare: 0.7, requestStop: 0.9, requestsEach: 15, neuronsEach: 1000,
     /** Voice spends the owner's Deepgram credit. Seconds of recording and characters read aloud, per day. Together, about a dollar at most. */
     voice: { secondsEach: 300, secondsAll: 1800, charsEach: 4000, charsAll: 20_000, maxClip: 1_200_000 }, maxDocs: 25, aiCallsPerDay: 25, aiCallsPerDayAllDemos: 300, ttlDays: 3 },

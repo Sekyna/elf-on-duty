@@ -27,7 +27,7 @@ function lock(userId: string): boolean {
 }
 const unlock = (userId: string) => run("DELETE FROM meta WHERE key = ?", `lock:${userId}`);
 
-/** Files dropped into "Elf on Duty/Inbox" in Box are collected here, with nobody at the dashboard. */
+/** Files dropped into "Elf on Duty/Inbox" in the owner's Box are collected here, with nobody at the dashboard. */
 async function collectFromBox(user: User): Promise<number> {
   if (user.kind !== "owner" || !(await boxReady())) return 0;
   let n = 0;

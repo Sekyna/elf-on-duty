@@ -21,7 +21,8 @@ const MAX_TRIES = 4;
 
 /** Stores the original before anything else happens, so nothing is lost if reading it fails. */
 export function ingest(user: User, name: string, bytes: Buffer, source: Doc["source"]): { doc: Doc; duplicate: boolean } {
-  const limit = user.kind === "demo" ? config.demo.maxDocs : config.maxDocsPerUser;
+  const limit = { demo: config.demo.maxDocs, member: config.member.maxDocs, owner: config.maxDocsPerUser }[user.kind];
+  if (user.kind === "member" && get<{ n: number }>("SELECT COALESCE(SUM(size),0) AS n FROM documents WHERE user_id = ?", user.id)!.n + bytes.length > config.member.maxBytes) throw new UserError(`That would go over the ${config.member.maxBytes / 1024 / 1024} MB of space each account has. Delete a document you no longer need first.`, 413);
   if (get<{ n: number }>("SELECT COUNT(*) AS n FROM documents WHERE user_id = ?", user.id)!.n >= limit) throw new UserError(`That's the limit of ${limit} documents for this workspace.`, 429);
   const id = newId(), f = saveFile(id, bytes), clean = cleanName(name);
   const twin = get<Doc>("SELECT * FROM documents WHERE user_id = ? AND sha256 = ?", user.id, f.sha256);
@@ -67,7 +68,7 @@ export async function processDocument(user: User, id: string): Promise<boolean> 
   if (!doc) return false;
   const visitor = user.kind === "demo"; let saved = savedOnly(user), backup = false;
   // The backup AI is less accurate. Samples have a saved reading instead, and the owner's papers wait for one more try first.
-  const mayBackUp = visitor ? doc.source !== "sample" : !!before;
+  const mayBackUp = visitor ? doc.source !== "sample" : user.kind === "member" || !!before;
   if (!before) log(user.id, "reading", `${saved ? "Opening the saved reading of" : "Reading"} "${doc.title}".`, { status: "working", documentId: id });
   try {
     const raw = saved ? savedReading(user, doc) : await extract(user, doc.mime, readFile(doc.file), id, mayBackUp ? () => { backup = true; } : undefined).catch((e) => {

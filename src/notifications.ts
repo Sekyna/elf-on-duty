@@ -6,6 +6,7 @@ import { mailReady, sendMail, type Mail } from "./connectors/agentmail.ts";
 import { ConnectorError } from "./connectors/gateway.ts";
 import { readFile } from "./storage.ts";
 import { log } from "./activity.ts";
+import { reserveMail } from "./allowance.ts";
 import type { Deadline, Doc, Prefs, User } from "./types.ts";
 
 export interface Notification {
@@ -32,7 +33,7 @@ export function planReminders(user: User, prefs: Prefs, today: string): { queued
       if (muted.has(d.type)) continue;
       const left = daysBetween(today, d.due_date), at = checkpoint(left, offsets, OBLIGATIONS.has(d.type));
       if (at === null) continue;
-      const channels: ("app" | "email")[] = user.kind === "owner" && prefs.email_enabled && prefs.email ? ["app", "email"] : ["app"];
+      const channels: ("app" | "email")[] = user.kind !== "demo" && prefs.email_enabled && prefs.email ? ["app", "email"] : ["app"];
       for (const ch of channels) {
         const subject = describeDeadline(d.type, d.title, left);
         const body = `${formatDate(d.due_date)}. ${d.explanation}${d.needs_confirmation ? " I'm not certain of this date, so please check it." : ""}`;
@@ -74,7 +75,7 @@ export function composeReminder(name: string, items: Pick<Notification, "subject
 
 /** Sends everything queued for one person as a single email. Failures stay queued for the next shift. */
 export async function deliverEmail(user: User, prefs: Prefs, today: string): Promise<{ sent: number; failed: number }> {
-  if (user.kind !== "owner" || !prefs.email || !prefs.email_enabled) return { sent: 0, failed: 0 };
+  if (user.kind === "demo" || !prefs.email || !prefs.email_enabled) return { sent: 0, failed: 0 };
   // A process that died mid-send leaves rows claimed. For reminders to yourself, a rare repeat beats a miss.
   run("UPDATE notifications SET status = 'failed', error = 'Interrupted while sending' WHERE user_id = ? AND status = 'sending' AND claimed_at < ?", user.id, new Date(Date.now() - 10 * 60_000).toISOString());
   // Reminders for something since completed, deleted or re-dated are no longer true.
@@ -91,6 +92,7 @@ export async function deliverEmail(user: User, prefs: Prefs, today: string): Pro
     log(user.id, "notify", "Email reminders are waiting: the email connector isn't connected yet.", { status: "attention" });
     return { sent: 0, failed: 0 };
   }
+  try { reserveMail(user); } catch { log(user.id, "notify", "Email reminders are waiting: today's email limit has been reached.", { status: "attention" }); return { sent: 0, failed: 0 }; }
   const claimed = all<Notification>(`UPDATE notifications SET status = 'sending', attempts = attempts + 1, claimed_at = ?
     WHERE user_id = ? AND channel = 'email' AND status IN ('pending','failed') AND attempts < ? RETURNING *`, now(), user.id, MAX_ATTEMPTS);
   if (!claimed.length) return { sent: 0, failed: 0 };

@@ -1,0 +1,16 @@
+Signing up as a new person, 30 December 2026 (UTC)
+Run on the Sprite with the real AI and real email, in a separate throwaway copy of the app, before sign-ups were opened.
+The first person's address was the Elf's own inbox, and so was the "company". The receipt was a fictional sample.
+
+00:29:00 sign up: 200
+00:29:02 confirmation email arrived: true
+00:29:02 confirm: 200
+00:29:03 second sign up: 200
+00:29:41 paper: status ready, 12 fields, "Return window for Auralis Book 14 Pro laptop" 2026-02-10, filed in Box: none
+00:29:41 second person opens it: 404
+00:29:51 answer: Your Auralis Book 14 Pro laptop cost GBP 1,149.00, bought from Fenwright Electronics on 11 January 2026 [reference] ...
+00:29:51 second person approves the first person's email: 404
+00:29:51 the first person approves it: sent
+00:29:51 used: 4 OpenRouter requests
+00:29:51 delete account: 200
+00:29:51 left: 0 papers, 0 files, signed out

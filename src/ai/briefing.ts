@@ -18,7 +18,7 @@ export function onlyKnownNumbers(text: string, facts: string): boolean {
 
 export async function writeBriefing(user: User, items: Insight[], docs: number): Promise<string> {
   const fallback = plainBriefing(items, docs);
-  if (user.kind === "demo" || !items.length) return fallback;
+  if (user.kind !== "owner" || !items.length) return fallback;
   const facts = JSON.stringify(items.slice(0, 6).map((i) => ({ what: i.title, detail: i.body, suggestion: i.next_step })));
   try {
     spendCall(user);

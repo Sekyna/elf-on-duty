@@ -92,12 +92,19 @@ export function sameSender(a: string, b: string): boolean {
   const [x, y] = [a.toLowerCase(), b.toLowerCase()], [p, q] = [domainOf(x), domainOf(y)];
   return x === y || (!FREE.has(p) && !FREE.has(q) && (p === q || p.endsWith(`.${q}`) || q.endsWith(`.${p}`)));
 }
-/** The thread decides. Ticket systems often start a new one, so a sender with exactly one case also counts. */
+/**
+ * The message it answers decides, then the thread. Ticket systems often start a new one, so a sender with exactly one case also counts.
+ * Everyone shares the Elf's inbox. If a message could belong to more than one person, it belongs to nobody, so no one sees another person's mail.
+ */
 export function matchCase(m: Pick<Incoming, "thread_id" | "in_reply_to" | "references" | "from">, cases: (Case & { messages: string[] })[]): Case | null {
   const refs = [m.in_reply_to, ...(m.references ?? [])].filter(Boolean) as string[];
-  const byThread = cases.find((c) => (c.thread_id && c.thread_id === m.thread_id) || refs.some((r) => c.messages.includes(r)));
-  if (byThread) return byThread;
-  const from = cases.filter((c) => sameSender(addressOf(m.from), c.email)), open = from.filter((c) => c.status === "waiting" || c.status === "your_turn");
+  const answers = refs.length ? cases.find((c) => refs.some((r) => c.messages.includes(r))) : undefined, people = (list: Case[]) => new Set(list.map((c) => c.user_id)).size;
+  if (answers) return answers;
+  const thread = cases.filter((c) => c.thread_id && c.thread_id === m.thread_id);
+  if (thread.length) return people(thread) === 1 ? thread[0]! : null;
+  const from = cases.filter((c) => sameSender(addressOf(m.from), c.email));
+  if (people(from) > 1) return null;
+  const open = from.filter((c) => c.status === "waiting" || c.status === "your_turn");
   return open.length === 1 ? open[0]! : from.length === 1 ? from[0]! : null;
 }
 
@@ -110,16 +117,20 @@ function tell(user: User, key: string, subject: string, body: string) {
 
 /** Looks for replies in the Elf's own inbox. Each message is taken in once, however often this runs. */
 async function collect(user: User): Promise<number> {
-  const cases = all<Case>(`SELECT * FROM cases WHERE user_id=? AND simulated=0 AND (status IN ${OPEN} OR updated_at > ?)`, user.id, new Date(Date.now() - 30 * 86_400_000).toISOString())
+  const everyones = all<Case>(`SELECT * FROM cases WHERE simulated=0 AND (status IN ${OPEN} OR updated_at > ?)`, new Date(Date.now() - 30 * 86_400_000).toISOString())
     .map((c) => ({ ...c, messages: eventsOf(c.id).flatMap((e) => e.message_id ?? []) }));
+  const cases = everyones.filter((c) => c.user_id === user.id);
   if (!cases.length || !(await mailReady())) return 0;
-  const since = cases.map((c) => c.started_at).sort()[0]!, seen = new Set(all<{ id: string }>("SELECT message_id AS id FROM mail_seen WHERE user_id=?", user.id).map((r) => r.id));
+  const since = cases.map((c) => c.started_at).sort()[0]!, seen = new Set(all<{ id: string }>("SELECT message_id AS id FROM mail_seen").map((r) => r.id));
   let n = 0;
-  for (const item of (await listMail(since)).filter((m) => m.labels.includes("received") && !seen.has(m.message_id)).slice(0, 15)) {
-    const m = await getMail(item.message_id), c = matchCase(m, cases), from = addressOf(m.from), subject = (m.subject ?? "(no subject)").slice(0, 200);
+  for (const item of (await listMail(since)).filter((m) => m.labels.includes("received") && !seen.has(m.message_id)).slice(0, 40)) {
+    const m = await getMail(item.message_id), c = matchCase(m, everyones), from = addressOf(m.from), subject = (m.subject ?? "(no subject)").slice(0, 200);
+    if (c ? c.user_id !== user.id : user.kind !== "owner") continue; // someone else's, or for the owner to sort out
+    const shared = !c && everyones.some((x) => x.user_id !== user.id && (x.thread_id === m.thread_id || sameSender(from, x.email)));
     const text = (m.extracted_text || m.text || (m.html ?? "").replace(/<(style|script)[^]*?<\/\1>/gi, " ").replace(/<br\s*\/?>|<\/p>/gi, "\n").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ")).trim().slice(0, 8000);
     tx(() => {
       if (!run("INSERT INTO mail_seen(message_id,user_id,case_id,at) VALUES (?,?,?,?) ON CONFLICT DO NOTHING", m.message_id, user.id, c?.id ?? null, now())) return;
+      if (shared) return void log(user.id, "reply", "An email arrived that could be for more than one person, so I haven't shown it to anyone. It's in the Elf's own inbox at AgentMail.", { status: "attention" });
       if (!c) {
         log(user.id, "reply", `An email from ${from} arrived that I couldn't match to a case: "${subject}".`, { status: "attention" });
         tell(user, `mail:${m.message_id}`, `An email from ${from} doesn't match any case`, `"${subject}". ${text.slice(0, 1500)}`);
@@ -231,7 +242,7 @@ function chase(user: User): number {
 
 /** The part of a shift that follows cases. Only ever drafts: sending needs the person's click. */
 export async function workCases(user: User): Promise<{ replies: number; chased: number }> {
-  if (user.kind !== "owner") return { replies: 0, chased: 0 };
+  if (user.kind === "demo") return { replies: 0, chased: 0 };
   let replies = 0, reached = true;
   try { replies = await collect(user); } catch (e) {
     reached = false;

@@ -162,6 +162,22 @@ const MIGRATIONS = [
   `ALTER TABLE ai_usage ADD COLUMN neurons REAL NOT NULL DEFAULT 0;
    ALTER TABLE documents ADD COLUMN read_by_backup INTEGER NOT NULL DEFAULT 0;
    CREATE TABLE voice_usage (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, day TEXT NOT NULL, seconds INTEGER NOT NULL DEFAULT 0, chars INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, day));`,
+  // Lets people sign up. SQLite can't change a CHECK, so the table is rebuilt. Foreign keys are off while migrations run, so nothing is deleted with the old table.
+  `CREATE TABLE users_new (
+    id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('owner','member','demo')),
+    name TEXT NOT NULL, passphrase_hash TEXT, timezone TEXT NOT NULL DEFAULT 'UTC',
+    created_at TEXT NOT NULL, last_seen_at TEXT, away_since TEXT,
+    briefing TEXT, briefing_hash TEXT, briefing_at TEXT, username TEXT, recovery_email TEXT
+  );
+  INSERT INTO users_new(id,kind,name,passphrase_hash,timezone,created_at,last_seen_at,away_since,briefing,briefing_hash,briefing_at,username,recovery_email)
+    SELECT id,kind,name,passphrase_hash,timezone,created_at,last_seen_at,away_since,briefing,briefing_hash,briefing_at,username,recovery_email FROM users;
+  DROP TABLE users;
+  ALTER TABLE users_new RENAME TO users;
+  CREATE UNIQUE INDEX one_owner ON users(kind) WHERE kind = 'owner';
+  CREATE UNIQUE INDEX users_username ON users(username COLLATE NOCASE);
+  CREATE UNIQUE INDEX users_recovery ON users(recovery_email COLLATE NOCASE);
+  CREATE TABLE mail_usage (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, day TEXT NOT NULL, mails INTEGER NOT NULL DEFAULT 0, letters INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, day));
+  CREATE TABLE spent (day TEXT NOT NULL, what TEXT NOT NULL, n REAL NOT NULL, PRIMARY KEY (day, what));`,
 ];
 
 let instance: DatabaseSync | null = null;
@@ -171,17 +187,19 @@ export function db(): DatabaseSync {
   fs.mkdirSync(path.join(config.dataDir, "files"), { recursive: true, mode: 0o700 });
   const d = new DatabaseSync(path.join(config.dataDir, "elf.db"));
   // WAL + busy_timeout: the web service and the scheduled agent are separate processes on one file.
-  d.exec("PRAGMA busy_timeout = 8000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL;");
+  d.exec("PRAGMA busy_timeout = 8000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = OFF; PRAGMA synchronous = NORMAL;");
   d.exec("BEGIN IMMEDIATE");
   try {
     const at = (d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
     for (let i = at; i < MIGRATIONS.length; i++) d.exec(MIGRATIONS[i]!);
+    if (at < MIGRATIONS.length && d.prepare("PRAGMA foreign_key_check").all().length) throw new Error("The database update left broken links, so it was undone.");
     d.exec(`PRAGMA user_version = ${MIGRATIONS.length}`);
     d.exec("COMMIT");
   } catch (e) {
     d.exec("ROLLBACK");
     throw e;
   }
+  d.exec("PRAGMA foreign_keys = ON");
   instance = d;
   return d;
 }

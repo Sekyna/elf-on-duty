@@ -1,7 +1,6 @@
 import { call, connector, ConnectorError } from "./connectors/gateway.ts";
 import { config } from "./config.ts";
-import { get, run } from "./db.ts";
-import { utcDay } from "./ai/client.ts";
+import { count, usedBy, usedByGuests } from "./allowance.ts";
 import { UserError } from "./storage.ts";
 import type { User } from "./types.ts";
 
@@ -17,19 +16,17 @@ async function deepgram(path: string, type: string, body: BodyInit, sorry: strin
   catch (e) { console.error("deepgram:", (e as Error).message); throw new ConnectorError(sorry, 502); }
 }
 
-/** Visitors share a small daily amount. Counted before the request, so requests sent together can't get past it. */
+/** Everyone but the owner shares a small daily amount. Counted before the request, so requests sent together can't get past it. */
 function reserve(user: User, what: "seconds" | "chars", n: number, each: number, everyone: number) {
-  const used = (where: string, ...a: string[]) => get<{ n: number }>(`SELECT COALESCE(SUM(${what}),0) AS n FROM voice_usage JOIN users ON users.id = user_id WHERE day = ? AND ${where}`, utcDay(), ...a)!.n;
-  if (used("user_id = ?", user.id) + n > each || used("kind = 'demo'") + n > everyone) throw new UserError(what === "chars" ? "Visitors have used today's share of reading aloud. It starts again at midnight UTC." : "Visitors have used today's share of voice questions. Please type your question instead.", 429);
+  if (usedBy(user, what) + n > each || usedByGuests(what) + n > everyone) throw new UserError(what === "chars" ? "Today's shared allowance for reading aloud is used up. It starts again at midnight UTC." : "Today's shared allowance for voice questions is used up. Please type your question instead.", 429);
   count(user, what, n);
 }
-const count = (user: User, what: "seconds" | "chars", n: number) => run(`INSERT INTO voice_usage(user_id, day, ${what}) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET ${what} = MAX(0, ${what} + excluded.${what})`, user.id, utcDay(), n);
 
 export async function transcribe(user: User, clip: ArrayBuffer, mime: string): Promise<string> {
   const type = mime.split(";")[0]!.trim().toLowerCase();
   if (!TYPES.has(type)) throw new UserError("I can't use that kind of recording. Please type your question.", 400);
   if (!clip.byteLength) throw new UserError("I didn't hear anything. Please try again.", 400);
-  const v = config.demo.voice, visitor = user.kind === "demo";
+  const v = config.demo.voice, visitor = user.kind !== "owner";
   if (visitor && clip.byteLength > v.maxClip) throw new UserError("That recording is too long. Please keep it under a minute.", 413);
   if (visitor) reserve(user, "seconds", 60, v.secondsEach, v.secondsAll);
   const r = await deepgram(`/v1/listen?model=nova-3&smart_format=true&${OPT_OUT}`, type, clip, "I couldn't work out what you said just now. Please try again, or type it.");
@@ -53,7 +50,7 @@ export function spoken(text: string): string[] {
 export async function speak(user: User, text: string): Promise<Buffer> {
   const parts = spoken(text);
   if (!parts.length) throw new UserError("There's nothing to read out.", 400);
-  if (user.kind === "demo") reserve(user, "chars", parts.join(" ").length, config.demo.voice.charsEach, config.demo.voice.charsAll);
+  if (user.kind !== "owner") reserve(user, "chars", parts.join(" ").length, config.demo.voice.charsEach, config.demo.voice.charsAll);
   const sound: Buffer[] = [], one = async (t: string) => Buffer.from(await (await deepgram(`/v1/speak?model=aura-2-thalia-en&encoding=mp3&${OPT_OUT}`, "application/json", JSON.stringify({ text: t }), "I couldn't read that out just now. Please try again.")).arrayBuffer());
   for (let i = 0; i < parts.length; i += AT_ONCE) sound.push(...await Promise.all(parts.slice(i, i + AT_ONCE).map(one))); // Deepgram allows 15 at once
   return Buffer.concat(sound);

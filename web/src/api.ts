@@ -9,7 +9,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
     r = await fetch(`/api${path}`, { method: opts.method ?? (opts.body || opts.form ? "POST" : "GET"), headers: opts.body ? { "content-type": "application/json" } : undefined, body: opts.form ?? (opts.body ? JSON.stringify(opts.body) : undefined) });
   } catch { throw new ApiError("I can't reach your Elf. Check your connection and try again.", 0); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { if (j.demoOnly) demoOnly(); if (r.status === 401 && path !== "/login" && path !== "/signin" && path !== "/me") window.dispatchEvent(new Event("elf:signedout")); throw new ApiError(j.error ?? "Something went wrong.", r.status); }
+  if (!r.ok) { if (j.demoOnly) demoOnly(); if (r.status === 401 && path !== "/login" && path !== "/signin" && path !== "/signup" && path !== "/me") window.dispatchEvent(new Event("elf:signedout")); throw new ApiError(j.error ?? "Something went wrong.", r.status); }
   return j as T;
 }
 

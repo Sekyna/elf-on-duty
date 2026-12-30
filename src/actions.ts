@@ -1,5 +1,6 @@
-import { get, now, run } from "./db.ts";
+import { get, now, run, tx } from "./db.ts";
 import { log } from "./activity.ts";
+import { reserveMail } from "./allowance.ts";
 import { UserError } from "./storage.ts";
 import { attachmentsFor } from "./notifications.ts";
 import { recordSent } from "./cases.ts";
@@ -13,15 +14,19 @@ export function mustAction(user: User, id: string): Action {
   return a;
 }
 
-/** The only path by which mail reaches anyone but the owner. Called from the Approve button's route and nowhere else. */
+/** The only path by which mail reaches a company. Called from the Approve button's route and nowhere else. */
 export async function approveAndSend(user: User, id: string, seenAt: string): Promise<Action> {
   const a = mustAction(user, id);
-  if (user.kind !== "owner") throw new UserError("Demo workspaces can't send real email. In your own workspace, this is where it would go out.", 403);
+  if (user.kind === "demo") throw new UserError("Demo workspaces can't send real email. In your own workspace, this is where it would go out.", 403);
+  if (user.kind === "member" && !get("SELECT 1 FROM users WHERE id=? AND recovery_email IS NOT NULL", user.id)) throw new UserError("Confirm your email address first. The link is in the email I sent you, and you can ask for a new one at the top of the page.", 403);
   if (a.updated_at !== seenAt) throw new UserError("This draft changed since you opened it. Please read it again before approving.", 409);
   if (!a.to_email) throw new UserError("Add who this should go to first.");
   if (/\[[^\]]+\]/.test(a.body + a.subject)) throw new UserError("There's still a [placeholder] to fill in before this can go out.");
   if (!(await mailReady())) throw new UserError("The email connector isn't connected yet, so I can't send this. You can open it in your own email app instead.", 503);
-  if (!run("UPDATE actions SET status='sending', approved_at=?, updated_at=? WHERE id=? AND status IN ('awaiting_approval','failed') AND updated_at=?", now(), now(), id, seenAt)) throw new UserError("This one has already been handled.", 409);
+  tx(() => {
+    if (!run("UPDATE actions SET status='sending', approved_at=?, updated_at=? WHERE id=? AND status IN ('awaiting_approval','failed') AND updated_at=?", now(), now(), id, seenAt)) throw new UserError("This one has already been handled.", 409);
+    reserveMail(user, true); // over the limit, the draft goes back to how it was
+  });
   log(user.id, "approved", `You approved "${a.subject}".`);
   try {
     const files = attachmentsFor(user.id, JSON.parse(a.document_ids));
