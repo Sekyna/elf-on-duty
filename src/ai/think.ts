@@ -86,7 +86,7 @@ function explainRouter(n: Name, e: unknown): AiError {
 
 /** Tries each AI in turn. Returns null when none is connected. Leave out a job that AI shouldn't do. `quick` tells a job that another AI is waiting. */
 async function firstThatWorks<T>(user: User, jobs: Partial<Record<Name, (quick: boolean) => Promise<T>>>, documentId?: string): Promise<{ value: T } | null> {
-  const ready = { openrouter: await usesOpenRouter(user), gemini: await usesGemini(), cloudflare: await usesCloudflare() };
+  const ready = { openrouter: await usesOpenRouter(user), gemini: await usesGemini(), cloudflare: (user.kind === "owner" || config.demo.liveAi) && await usesCloudflare() };
   const order = (config.aiFirst === "gemini" ? ["gemini", "openrouter", "cloudflare"] as const : ["openrouter", "gemini", "cloudflare"] as const).filter((n) => ready[n] && jobs[n]);
   for (const [i, n] of order.entries()) {
     try {

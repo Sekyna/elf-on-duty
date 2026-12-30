@@ -17,7 +17,7 @@ const srv = http.createServer(async (req, res) => {
 });
 await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${(srv.address() as any).port}`;
-Object.assign(process.env, { ELF_ON_SPRITE: "1", ELF_GATEWAY: base });
+Object.assign(process.env, { ELF_DEMO_LIVE_AI: "1", ELF_ON_SPRITE: "1", ELF_GATEWAY: base });
 after(() => srv.close());
 const { app } = await import("../src/server.ts");
 const { createUser } = await import("../src/demo.ts");

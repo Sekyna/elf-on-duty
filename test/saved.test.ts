@@ -7,7 +7,7 @@ let calls = 0;
 const srv = http.createServer((_q, res) => { calls++; res.end("{}"); });
 await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
 const origin = `http://127.0.0.1:${(srv.address() as any).port}`;
-Object.assign(process.env, { ELF_DEMO_LIVE_AI: "0", ANTHROPIC_BASE_URL: origin, ANTHROPIC_API_KEY: "test" });
+Object.assign(process.env, { ANTHROPIC_BASE_URL: origin, ANTHROPIC_API_KEY: "test" });
 after(() => srv.close());
 const { app } = await import("../src/server.ts");
 const { all, get, run } = await import("../src/db.ts");

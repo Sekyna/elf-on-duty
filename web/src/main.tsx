@@ -30,8 +30,9 @@ function App() {
   if (path === "/setup") return <Setup onDone={load} />;
   if (path === "/reset") return <ResetPage onDone={load} />;
   if (path === "/confirm") return <ConfirmPage />;
+  if (path === "/owner" && me?.kind !== "owner") return <OwnerSignIn onDone={() => { go("/"); void load(); }} />;
   if (!me) return isInfo(path) ? <PublicInfo path={path} /> : <Welcome onDone={load} />;
-  return <Shell me={me} path={path} onOut={() => { void api("/logout", { method: "POST" }).finally(() => { setMe(null); go("/"); }); }} />;
+  return <Shell me={me} path={path} onOut={() => { void api("/logout", { method: "POST" }).finally(() => { setMe(null); go(me.kind === "owner" ? "/owner" : "/"); }); }} />;
 }
 
 function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void }) {
@@ -93,17 +94,21 @@ function Bells() {
 }
 
 function Welcome({ onDone }: { onDone: () => void }) {
-  const [busy, run] = useBusy(), [login, setLogin] = useState(false), [join, setJoin] = useState(false);
+  const [busy, run] = useBusy(), [shut, setShut] = useState(false);
   const demo = () => run(async () => { await api("/demo", { body: { timezone } }); go("/"); onDone(); });
   return <div className="outside"><div className="welcome"><div className="welcome-in">
     <Elf size={190} mood={busy ? "working" : "on_duty"} />
     <h1>Your paperwork takes care of itself.</h1>
     <p className="lead">Hand your Elf a receipt, bill or warranty. It reads it, remembers it, and wakes up on its own to warn you before a date slips past.</p>
-    {login ? <SignIn onDone={onDone} onBack={() => setLogin(false)} />
-      : <div className="row middle enter"><button className="btn primary big" disabled={busy} onClick={demo}>{busy ? "Setting out sample paperwork" : "Try the demo"}</button><button className="btn big" onClick={() => setLogin(true)}>Sign in</button><button className="btn big" onClick={() => setJoin(true)}>Sign up</button></div>}
+    <div className="row middle enter"><button className="btn primary big" disabled={busy} onClick={demo}>{busy ? "Setting out sample paperwork" : "Try the demo"}</button><button className="btn big" onClick={() => setShut(true)}>Sign in</button><button className="btn big" onClick={() => setShut(true)}>Sign up</button></div>
     <p className="fine">The demo gives you a private workspace with sample documents. No account needed.</p>
-    {join && <Dialog title="Sign-ups aren't open yet" onClose={() => setJoin(false)}><p>For now, only the owner has an account. You can look around with sample paperwork in the demo, without signing up.</p><div className="row end"><button className="btn primary" disabled={busy} onClick={() => { setJoin(false); void demo(); }}>Try the demo</button></div></Dialog>}
+    {shut && <Dialog title="Demo only" onClose={() => setShut(false)}><p>Sign-in and sign-up aren't open to visitors. You can look around with sample paperwork in the demo, without an account.</p><div className="row end"><button className="btn primary" disabled={busy} onClick={() => { setShut(false); void demo(); }}>Try the demo</button></div></Dialog>}
   </div></div><Footer /></div>;
+}
+
+/** The owner's way in. Visitors aren't sent here; the password and the limit on tries are what protect it. */
+function OwnerSignIn({ onDone }: { onDone: () => void }) {
+  return <div className="outside"><div className="welcome"><div className="welcome-in"><Elf size={150} /><h1>Welcome back</h1><p className="lead">This page is only for the owner of this Elf.</p><SignIn onDone={onDone} onBack={() => go("/")} /></div></div><Footer /></div>;
 }
 
 function Setup({ onDone }: { onDone: () => void }) {

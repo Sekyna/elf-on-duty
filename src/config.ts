@@ -36,8 +36,8 @@ export const config = {
   maxDocsPerUser: 1000,
   /** What OpenRouter allows in a day (UTC) on free models: 50, or more once credit has been bought. Everyone shares it, so visitors may use 70%, and stop while a tenth is left for the owner. */
   requestsPerDay: Number(process.env.ELF_OPENROUTER_DAILY ?? 50),
-  /** Visitors use the live AI. Set ELF_DEMO_LIVE_AI=0 to show them saved results only. */
-  demo: { liveAi: process.env.ELF_DEMO_LIVE_AI !== "0", requestShare: 0.7, requestStop: 0.9, requestsEach: 15, neuronsEach: 1000,
+  /** Visitors see saved results and can't change anything. Set ELF_DEMO_LIVE_AI=1 to give them the live AI, within the limits below. */
+  demo: { liveAi: process.env.ELF_DEMO_LIVE_AI === "1", requestShare: 0.7, requestStop: 0.9, requestsEach: 15, neuronsEach: 1000,
     /** Voice spends the owner's Deepgram credit. Seconds of recording and characters read aloud, per day. Together, about a dollar at most. */
     voice: { secondsEach: 300, secondsAll: 1800, charsEach: 4000, charsAll: 20_000, maxClip: 1_200_000 }, maxDocs: 25, aiCallsPerDay: 25, aiCallsPerDayAllDemos: 300, ttlDays: 3 },
 };

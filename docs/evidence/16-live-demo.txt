@@ -1,4 +1,5 @@
-Live AI for visitors, 29 December 2026 (UTC)
+Live AI in a demo workspace, 29 December 2026 (UTC)
+Live AI was switched on for visitors during this test. It is off in the public demo.
 Run on the live app as a signed-out visitor, through its public address. All papers are made up; the photo is a computer-made image.
 References are shortened to [ref], and repeated lines and unrelated activity are left out.
 

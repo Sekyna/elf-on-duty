@@ -19,7 +19,7 @@ const srv = http.createServer(async (req, res) => {
 });
 await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
 const origin = `http://127.0.0.1:${(srv.address() as any).port}`;
-Object.assign(process.env, { ELF_ON_SPRITE: "1", ELF_RETRY_WAIT: "0", ELF_GATEWAY: `${origin}/gw` });
+Object.assign(process.env, { ELF_DEMO_LIVE_AI: "1", ELF_ON_SPRITE: "1", ELF_RETRY_WAIT: "0", ELF_GATEWAY: `${origin}/gw` });
 after(() => srv.close());
 const { app } = await import("../src/server.ts"), { all, get, run } = await import("../src/db.ts"), { createUser } = await import("../src/demo.ts"), { ask } = await import("../src/ai/chat.ts"), { ingest, processDocument } = await import("../src/documents.ts"), { buildSamples, renderSample } = await import("../src/samples.ts"), { connector } = await import("../src/connectors/gateway.ts"), { eachInput } = await import("../src/ai/cloudflare.ts"), { askAboutDates } = await import("../src/ai/extract.ts");
 const H = { "content-type": "application/json", host: "elf.test" }, day = new Date().toISOString().slice(0, 10), LAPTOP = "What should I know about my laptop?";

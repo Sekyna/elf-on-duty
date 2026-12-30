@@ -13,14 +13,14 @@ Hand your Elf a receipt, bill, warranty or subscription. It reads the document, 
 ## Try it in 60 seconds
 
 1. Open the [app](https://use-elf-on-duty.fly.dev) and choose **Try the demo**.
-2. On **Home**, choose **Hand over the receipt**. The Elf reads a sample laptop receipt, which takes 10 to 40 seconds.
+2. On **Home**, choose **Hand over the receipt**. The Elf opens its reading of a sample laptop receipt.
 3. Back on **Home**, choose **Hand over the warranty**. It matches the two and starts watching the expiry date.
-4. In **Ask your Elf**, pick **"What should I know about my laptop?"** and follow the references. Then pick the warranty claim question: the draft waits for approval. You can also ask anything else, or upload a sample paper of your own.
+4. In **Ask your Elf**, pick **"What should I know about my laptop?"** and follow the references. Then pick the warranty claim question: the draft waits for approval.
 5. Open **On the case** from **Home** to see how it follows a refund a company has promised.
 
 To see it work alone, close the browser and come back after the next hourly check. **Activity** shows what it did while you were away.
 
-The AI is live in the demo, so use sample papers only. All visitors share free daily allowances. When they run out, the sample papers and the suggested laptop and headphones questions open results saved from an earlier real run, and say so. The demo's cases are labelled simulations. You can ask by voice and have answers read aloud, up to a small daily limit. Sending email, the wake-up times and account settings show a "Demo only" message.
+The demo's AI readings and answers are saved from a real run, and its cases are labelled simulations. Anything that would add, change or send something shows a "Demo only" message. The AI, voice and email run live in the owner's workspace; the tests below show them working.
 
 | Following a promised refund | Answers with references, by text or voice |
 |---|---|
@@ -48,7 +48,7 @@ Run on the live Sprite from 28 to 30 December 2026 (times in UTC), using fiction
 | Laptop demo with real Gemini | Read a receipt and warranty, matched them by serial number, answered with references, drafted a claim that waits for approval | [4-gemini-demo.txt](docs/evidence/4-gemini-demo.txt) |
 | Email | AgentMail sent a test email, and it arrived | [5-test-email.txt](docs/evidence/5-test-email.txt) |
 | **The whole job, unattended** | With the app closed, the Sprite slept for 16 minutes and woke on schedule. In 11 seconds it collected a sample receipt from Box, read it with Gemini, found the return window closing in 2 days, and sent one reminder email with the receipt attached. The recipient confirmed it arrived | [6-unattended-reminder.txt](docs/evidence/6-unattended-reminder.txt) |
-| Public demo with saved results only | How the demo worked before live AI: a visitor got the saved laptop answer, and every change, upload and email was refused | [7-public-demo.txt](docs/evidence/7-public-demo.txt) |
+| Public demo, signed out | Pages load, a visitor gets the saved laptop answer, and every change, upload and email is refused. The visitor made no AI calls | [7-public-demo.txt](docs/evidence/7-public-demo.txt) |
 | The next check after a reminder | Sent the planned 1-day reminder and didn't repeat the earlier one | [8-next-reminder.txt](docs/evidence/8-next-reminder.txt) |
 | Reading accuracy | Gemini read all 29 checked details correctly across four sample PDFs and one photo-style image | [9-reading-accuracy.txt](docs/evidence/9-reading-accuracy.txt) |
 | OpenRouter with Gemini as backup | OpenRouter read papers, answered and drafted a claim. When it was made unavailable, Gemini took over and the activity log said so | [10-openrouter.txt](docs/evidence/10-openrouter.txt) |
@@ -57,7 +57,7 @@ Run on the live Sprite from 28 to 30 December 2026 (times in UTC), using fiction
 | **A reply handled unattended** | The approved answer was sent. The Sprite then woke on schedule, read the new reply, recorded a GBP 229.00 refund as offered but not yet received, and emailed the owner, all in 11 seconds. The owner played the company | [13-unattended-reply.txt](docs/evidence/13-unattended-reply.txt) |
 | Voice | A spoken sample question was understood word for word, and a 516-character answer was ready to play in 3.6 seconds. That speech was computer-made. The owner then asked a question aloud in the live app, got the right two deadlines in 9 seconds, and reported that the answer was read to them. They reported that voice worked on their phone too | [14-voice.txt](docs/evidence/14-voice.txt) |
 | Password recovery | The owner confirmed a recovery email, asked for a reset link on a phone and chose a new password. Both emails arrived, and every earlier sign-in was closed | [15-password-reset.txt](docs/evidence/15-password-reset.txt) |
-| **Live AI for visitors** | Signed out, with OpenRouter's allowance used up, Cloudflare read a PDF and a photo-style receipt, answered from them with references and drafted a warranty claim in 10 seconds. The app asked for the backup's dates to be confirmed, and refused to send the email. The same visit also passed with OpenRouter available | [16-live-demo.txt](docs/evidence/16-live-demo.txt) |
+| **The backup AI** | Tried from a demo workspace while live AI was switched on for visitors. Signed out, with OpenRouter's allowance used up, Cloudflare read a PDF and a photo-style receipt, answered from them with references and drafted a warranty claim in 10 seconds. The app asked for the backup's dates to be confirmed, and refused to send the email. The same visit also passed with OpenRouter available | [16-live-demo.txt](docs/evidence/16-live-demo.txt) |
 
 **Automated tests:** 110 pass (`npm test`). They use stand-ins for the AI and the connectors.
 
@@ -67,7 +67,7 @@ Run on the live Sprite from 28 to 30 December 2026 (times in UTC), using fiction
 - **Companies were played by the owner.** No real company has replied to it yet.
 - **AI can misread a document.** Check dates, amounts and drafts against the original. The Elf asks when a detail is unclear, and it never makes payments.
 - **Use sample papers only on the free AI plans.** The services may use what they are sent.
-- **One owner.** Sign-ups aren't open, so everyone else gets the demo.
+- **One owner.** Sign-in and sign-up are closed to visitors, so everyone else gets the demo.
 - **Checks are hourly.** A reply can wait up to an hour to be read. Sleep times are measured to within about 5 seconds.
 - **Deleting a document in the app leaves its copy in Box.**
 
@@ -151,11 +151,10 @@ The script builds the app, copies it over, starts the `http` service and leaves 
 
 The URL is private to your Fly organization by default. Making it public lets anyone try the demo. Demo workspaces are separate from yours, can't send email or reach Box, and are removed after 3 days.
 
-**The public demo uses the AI live, within limits.** Visitors and the owner share one OpenRouter allowance, so every request is counted. Each demo gets up to 15 a day, all demos together 70% of the allowance, and visitors stop when 90% of it is gone, which keeps some for the owner. Cloudflare's allowance is shared out the same way and is used next. After that, the sample papers and suggested laptop and headphones questions open results recorded from an earlier real run, labelled as saved. Visitors see every feature except the connections. The parts that need the owner's account, such as sending email, show a "Demo only" pop-up, and the server refuses them too.
+**The public demo doesn't call the AI.** Visitors see document readings, answers and a claim draft recorded from a real run on the sample papers, labelled as saved. Matching, dates, reminders and scheduled checks run live. Visitors see every feature except the connections, but anything that would add, change or send something shows a "Demo only" pop-up, and the server refuses it too. Sign-in and sign-up are closed to visitors: the owner signs in at `/owner` on the app's address.
 
-- To show visitors saved results only, set `ELF_DEMO_LIVE_AI=0`.
+- To give visitors the live AI and voice, set `ELF_DEMO_LIVE_AI=1` for the web service. Every request is counted: each demo gets up to 15 OpenRouter requests a day, all demos together 70% of the allowance, and visitors stop when 90% of it is gone, which keeps some for the owner. Cloudflare's allowance is shared out the same way and is used next. Voice is capped at 30 minutes of recordings and 20,000 characters read aloud a day, all together (`voice` in `src/config.ts`).
 - To record those results again, run `scripts/record-demo.ts` (instructions are in the file).
-- Visitors' voice use is capped at 30 minutes of recordings and 20,000 characters read aloud a day, all together (`voice` in `src/config.ts`).
 - The app asks search engines not to list it.
 
 ## Short public address (optional)
