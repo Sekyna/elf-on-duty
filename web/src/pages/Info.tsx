@@ -3,7 +3,7 @@ import { api } from "../api.ts";
 import { Link } from "../ui.tsx";
 
 /** Set to true once the GitHub repository is public and private vulnerability reporting is on. Until then these links would not open. */
-const REPO_PUBLIC: boolean = false;
+const REPO_PUBLIC: boolean = true;
 const REPO = "https://github.com/Sekyna/elf-on-duty";
 
 const Contact = ({ security = false }: { security?: boolean }) => !REPO_PUBLIC
