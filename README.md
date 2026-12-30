@@ -6,9 +6,11 @@ Hand your Elf a receipt, bill, warranty or subscription. It reads the document, 
 
 **Try it:** https://use-elf-on-duty.fly.dev (sign up, or try the demo without an account)
 
-> **It woke by itself, read a company's reply and emailed its owner about a GBP 229.00 refund, in 11 seconds.** That was on the live Sprite, on its schedule, with real email. The receipt was fictional and the owner played the company. [See the log](docs/evidence/13-unattended-reply.txt)
+[![Watch the 60-second demo video, with sound and captions](docs/images/demo.jpg)](https://github.com/Sekyna/elf-on-duty/blob/main/docs/demo.mp4)
 
-![Home in the demo: an energy bill is due tomorrow, and three cases with companies are being followed](docs/images/home.png)
+**[Watch the 60-second demo](https://github.com/Sekyna/elf-on-duty/blob/main/docs/demo.mp4)**, with sound and captions. Its app screens are the live demo, with sample papers and saved AI results.
+
+> **It woke by itself, read a company's reply and emailed its owner about a GBP 229.00 refund, in 11 seconds.** That was on the live Sprite, on its schedule, with real email. The receipt was fictional and the owner played the company. [See the log](docs/evidence/13-unattended-reply.txt)
 
 ## Why
 
@@ -28,6 +30,8 @@ Elf on Duty is for anyone with a drawer or an inbox full of receipts. You hand o
 4. Close the browser. Your Elf checks every hour, and emails you as dates get close.
 
 **Without an account, in 60 seconds**
+
+![Home in the demo: an energy bill is due tomorrow, and three cases with companies are being followed](docs/images/home.png)
 
 1. Choose **Or try the demo**.
 2. On **Home**, choose **Hand over the receipt**, then **Hand over the warranty**. It matches the two and starts watching the expiry date.
