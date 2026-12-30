@@ -6,9 +6,9 @@ Hand your Elf a receipt, bill, warranty or subscription. It reads the document, 
 
 **Try it:** https://use-elf-on-duty.fly.dev (sign up, or try the demo without an account)
 
-[![Watch the 60-second demo video, with sound and captions](docs/images/demo.jpg)](https://github.com/Sekyna/elf-on-duty/blob/main/docs/demo.mp4)
+[![Watch the two-minute demo video, with sound and captions](docs/images/demo.jpg)](https://github.com/Sekyna/elf-on-duty/blob/main/docs/demo.mp4)
 
-**[Watch the 60-second demo](https://github.com/Sekyna/elf-on-duty/blob/main/docs/demo.mp4)**, with sound and captions. Its app screens are the live demo, with sample papers and saved AI results.
+**[Watch the two-minute demo](https://github.com/Sekyna/elf-on-duty/blob/main/docs/demo.mp4)**, with sound and captions. GitHub can't play it on the page, so choose **View raw** to download it. Most of its app screens are the live demo, with sample papers and saved AI results.
 
 > **It woke by itself, read a company's reply and emailed its owner about a GBP 229.00 refund, in 11 seconds.** That was on the live Sprite, on its schedule, with real email. The receipt was fictional and the owner played the company. [See the log](docs/evidence/13-unattended-reply.txt)
 
@@ -27,7 +27,7 @@ Elf on Duty is for anyone with a drawer or an inbox full of receipts. You hand o
 1. Open the [app](https://use-elf-on-duty.fly.dev), choose **Sign up**, then open the link in the email it sends you.
 2. Upload a receipt, bill or warranty. **Home** has a sample receipt and warranty to download if you don't have one to hand. Please don't upload anything private: free AI services read it.
 3. In **Ask your Elf**, ask about it by text or voice, or have it draft a claim. Nothing is sent until you approve it.
-4. Close the browser. Your Elf checks every hour, and emails you as dates get close.
+4. Close the browser. Your Elf checks every hour, and emails you as dates get close. In **Settings** you can choose every six hours or once a day instead, at the time you pick, or let it sleep.
 
 **Without an account, in 60 seconds**
 
@@ -46,6 +46,7 @@ The demo's AI readings and answers are saved from a real run, and its cases are 
 - **Remembers** everything in SQLite on the Sprite's disk, and links related documents, such as a receipt and its warranty.
 - **Watches** return windows, bills, renewals and warranties. Each date says whether it was printed on the document, calculated or unconfirmed.
 - **Wakes itself** with a Sprites Automation, checks every deadline, and records what it did.
+- **Works to your schedule.** You choose when it wakes, how many days ahead it reminds you, and which kinds of date it reminds you about.
 - **Answers questions** from your documents, with references. You can ask by voice and have the answer read aloud.
 - **Drafts** return requests and warranty claims. Nothing is sent to a company until you approve it, and it never makes payments.
 - **Follows the case.** After you approve an email to a company, it checks for a reply every time it wakes. It tells you what the reply means, tracks any date in it and drafts your answer. If they promise something by a date, such as a refund, it tracks that too and reminds you to check it arrived. If the company stays quiet for five days, it drafts a reminder. Follow-ups need your approval too, and only money you confirm counts as recovered.
@@ -53,6 +54,10 @@ The demo's AI readings and answers are saved from a real run, and its cases are 
 | Following a promised refund | Answers with references, by text or voice |
 |---|---|
 | ![A simulated case where a company promised a GBP 95.00 refund by 8 January](docs/images/case.png) | ![An answer about a laptop, with numbered references, a Listen button and a microphone](docs/images/ask.png) |
+
+It also has a dark mode. Use the moon at the top, or choose **Light**, **Dark** or **Match my device** in **Settings**.
+
+![Home in dark mode](docs/images/dark.png)
 
 ## How it uses Fly.io Sprites and connectors
 

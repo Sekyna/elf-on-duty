@@ -56,6 +56,7 @@ const PAGES: Record<string, { label: string; title: string; body: () => ReactNod
   "/cookies": { label: "Cookies", title: "Cookies", body: () => <>
     <p>The app's main cookie is called <strong>elf_session</strong>. It keeps you signed in, or keeps your demo open. It lasts two days for a demo and 30 days for an account, and it's removed when you sign out.</p>
     <p>If you open the demo while signed in, a second cookie called <strong>elf_back</strong> remembers your account, so you can go back to it. It's removed when you leave the demo.</p>
+    <p>If you choose dark mode, that choice is kept in this browser. It isn't a cookie and it's never sent to the app.</p>
     <p>There are no advertising or tracking cookies, so there's nothing to switch off.</p></> },
 };
 export const isInfo = (path: string) => path in PAGES;

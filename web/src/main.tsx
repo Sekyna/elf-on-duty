@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type SyntheticEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Activity as ActivityIcon, Bell, CalendarClock, Files, House, LogOut, MessageCircle, Settings as Cog, Upload } from "lucide-react";
 import "@fontsource-variable/bricolage-grotesque";
@@ -16,6 +16,7 @@ import { CasePage, CasesPage } from "./pages/Cases.tsx";
 import { ActivityPage } from "./pages/Activity.tsx";
 import { ConfirmBar, ConfirmPage, EnterPage, ResetPage, USERNAME } from "./pages/Account.tsx";
 import { SettingsPage } from "./pages/Settings.tsx";
+import { ThemeButton } from "./theme.tsx";
 import { Footer, InfoPage, infoTitle, isInfo } from "./pages/Info.tsx";
 
 export interface Me { kind: "owner" | "member" | "demo"; back: boolean; confirm: { pending: string | null } | null; name: string; timezone: string; hasDocs: boolean; voice: boolean; savedQuestions: string[] | null }
@@ -27,12 +28,13 @@ function App() {
   const load = () => api<Me>("/me").then(setMe).catch(() => setMe(null));
   useEffect(() => { void load(); const out = () => setMe(null); window.addEventListener("elf:signedout", out); return () => window.removeEventListener("elf:signedout", out); }, []);
   if (me === undefined) return <div className="center"><Elf mood="sleeping" /></div>;
-  if (path === "/setup") return <Setup onDone={load} />;
-  if (path === "/reset") return <ResetPage onDone={load} />;
-  if (path === "/confirm") return <ConfirmPage />;
+  const out = (page: ReactNode) => <><ThemeButton corner />{page}</>;
+  if (path === "/setup") return out(<Setup onDone={load} />);
+  if (path === "/reset") return out(<ResetPage onDone={load} />);
+  if (path === "/confirm") return out(<ConfirmPage />);
   // A demo can turn into an account. "/owner" is an earlier address of the sign-in page.
-  if (["/signin", "/signup", "/owner"].includes(path) && (!me || me.kind === "demo")) return <EnterPage up={path === "/signup"} onDone={() => { go("/"); void load(); }} />;
-  if (!me) return isInfo(path) ? <PublicInfo path={path} /> : <Welcome onDone={load} />;
+  if (["/signin", "/signup", "/owner"].includes(path) && (!me || me.kind === "demo")) return out(<EnterPage up={path === "/signup"} onDone={() => { go("/"); void load(); }} />);
+  if (!me) return out(isInfo(path) ? <PublicInfo path={path} /> : <Welcome onDone={load} />);
   return <Shell me={me} path={path} onOut={() => { void api("/logout", { method: "POST" }).finally(() => { go("/"); void load(); }); }} />;
 }
 
@@ -69,7 +71,7 @@ function Shell({ me, path, onOut }: { me: Me; path: string; onOut: () => void })
         {me.kind === "demo" && <p className="demo-bar"><strong>Demo workspace.</strong> Sample paperwork from fictional companies, visible only to you and removed after a few days.{saved && " What the AI read and wrote is saved from an earlier real run. Matching, dates, reminders and scheduled checks run live."} {me.back ? <button type="button" className="textbtn" onClick={onOut}>Back to my account</button> : <><Link to="/signup">Sign up</Link> to use your own papers.</>}</p>}
         {me.kind !== "demo" && <p className="demo-bar invite"><strong>Explore every feature with sample paperwork.</strong> <button type="button" className="textbtn" disabled={trying} onClick={demo}>{trying ? "Opening the demo" : "Try the demo"}</button></p>}
         {me.confirm && <ConfirmBar pending={me.confirm.pending} />}
-        <div className="topbar"><Link to="/" className="brand small"><img src="/elf.svg" alt="" width={30} height={30} /><span>Elf on Duty</span></Link><div className="top-actions"><Link to="/ask" className="ask-link" aria-current={at === "/ask" ? "page" : undefined}><MessageCircle size={18} aria-hidden />Ask your Elf</Link><Bells /></div></div>
+        <div className="topbar"><Link to="/" className="brand small"><img src="/elf.svg" alt="" width={30} height={30} /><span>Elf on Duty</span></Link><div className="top-actions"><Link to="/ask" className="ask-link" aria-current={at === "/ask" ? "page" : undefined}><MessageCircle size={18} aria-hidden />Ask your Elf</Link><ThemeButton /><Bells /></div></div>
         <main id="main" tabIndex={-1} onMouseDownCapture={guard} onClickCapture={guard} onSubmitCapture={guard}>{page}</main>
         <Footer path={at} />
       </div>
